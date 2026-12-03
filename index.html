@@ -188,7 +188,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v7 · 2026-12-03</p>
+        <p class="hint" style="text-align:center">v8 · 2026-12-03</p>
       </div>
     </div>
   </main>
@@ -390,14 +390,16 @@ function loadFile(f, restore){
   im.src = URL.createObjectURL(f);
 }
 /* in-app camera (avoids Android killing the app while the camera app is open) */
-let camStream = null;
-const liveOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext && window.top === window;
+let camStream = null, camDenied = false;
+try { navigator.permissions.query({name:'camera'}).then(st => { camDenied = st.state === 'denied'; st.onchange = () => { camDenied = st.state === 'denied'; }; }).catch(() => {}); } catch (e) {}
+const liveOK = () => !camDenied && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext && window.top === window;
 async function openCam(){
   $('camBox').hidden = false;
   try {
     camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:4096}, height:{ideal:3072}}, audio:false});
     const v = $('camV'); v.srcObject = camStream; await v.play().catch(() => {});
   } catch (e) {
+    if (e && e.name === 'NotAllowedError') camDenied = true;
     if (camStream) camStream.getTracks().forEach(tr => tr.stop()); camStream = null;
     $('camV').hidden = true; $('camShot').hidden = true; $('camGal').hidden = false; $('camMsg').hidden = false;
     $('camMsg').textContent = t('camFail') + ' (' + (e && e.name || 'error') + ')';
