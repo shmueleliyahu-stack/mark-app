@@ -628,5 +628,24 @@ sync(); draw();
 }
 </script>
 
+
+<div id="instBar" hidden style="position:fixed;left:10px;right:10px;top:calc(64px + env(safe-area-inset-top,0px));z-index:30;background:#16181c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3);font:15px/1.4 Rubik,Arial,sans-serif">
+  <div id="instTxt" style="flex:1">התקן את הכלי כאפליקציה, עם אייקון משלו ובלי שורת הדפדפן.</div>
+  <button id="instGo" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#d71f26;color:#fff;font:inherit;font-weight:700">התקן</button>
+  <button id="instX" aria-label="סגור" style="height:40px;width:40px;border:0;border-radius:8px;background:#2f343b;color:#fff;font:inherit">✕</button>
+</div>
+<script>
+{
+  const bar = document.getElementById('instBar'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let off = false; try { off = localStorage.getItem('instOff') === '1'; } catch (e) {}
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let ev = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; if (!standalone && !off) bar.hidden = false; });
+  if (!standalone && !off && ios) { document.getElementById('instTxt').textContent = 'להתקנה כאפליקציה: ב-Safari לוחצים על כפתור השיתוף ואז "הוסף למסך הבית".'; document.getElementById('instGo').hidden = true; bar.hidden = false; }
+  document.getElementById('instGo').onclick = async () => { if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (e) {} ev = null; bar.hidden = true; };
+  document.getElementById('instX').onclick = () => { bar.hidden = true; try { localStorage.setItem('instOff', '1'); } catch (e) {} };
+  window.addEventListener('appinstalled', () => { bar.hidden = true; });
+}
+</script>
 <script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body></html>
