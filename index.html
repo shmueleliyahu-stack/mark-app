@@ -60,13 +60,17 @@ button,input,textarea{font:inherit;color:inherit}
 .addgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
 .addgrid .ltr{direction:ltr;text-align:left}
 .note{font-size:13px;color:var(--muted)}
+.langs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.langs button{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);cursor:pointer;font-size:14px}
+.langs button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink);font-weight:700}
 #seg .n{font-size:12px;color:var(--muted);font-weight:400}
 #nextRow{display:flex;align-items:center;gap:8px}
 #nextRow label{font-size:14px;color:var(--muted);white-space:nowrap}
 #next{flex:1;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:18px;font-weight:700;direction:ltr;text-align:left}
 #next:focus,#ren:focus,textarea:focus{outline:2px solid var(--c,var(--red));outline-offset:1px}
 #acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-#acts .ib{width:100%}
+#acts .ib{width:100%;height:54px;flex-direction:column;gap:2px;padding:0 4px;font-size:12.5px;line-height:1.1}
+#acts .ib .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #sheet{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;justify-content:flex-start;z-index:10}
 #sheet .in{width:min(360px,92vw);height:100%;overflow-y:auto;background:var(--panel);padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));display:grid;gap:14px;align-content:start}
 #sheet h2{font-size:18px;margin:0}
@@ -80,15 +84,15 @@ button,input,textarea{font:inherit;color:inherit}
 #listStatus{font-size:13px;color:var(--muted)}
 #toast{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#16181c;color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center;z-index:20}
 @media(min-width:760px){#dock{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);align-items:center}#toast{bottom:90px}}
-@media(max-width:380px){#acts .t{display:none}#seg button{font-size:13px}}
+@media(max-width:380px){#seg button{font-size:13px}}
 </style>
 
 <div id="app">
   <header id="top">
-    <input id="proj" type="text" placeholder="שם הפרויקט" spellcheck="false" autocomplete="off" aria-label="שם הפרויקט">
-    <button class="ib" id="bCam" title="צלם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
-    <button class="ib" id="bOpen" title="בחר תמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg></button>
-    <button class="ib" id="bMenu" title="הגדרות ועוד"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <input id="proj" type="text" data-ip="projPh" data-ia="projPh" spellcheck="false" autocomplete="off" dir="auto">
+    <button class="ib" id="bCam" data-it="tCam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="ib" id="bOpen" data-it="tOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg></button>
+    <button class="ib" id="bMenu" data-it="tMenu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
 
   <main id="stage">
@@ -105,68 +109,73 @@ button,input,textarea{font:inherit;color:inherit}
         <line x1="196" y1="98" x2="240" y2="76" stroke="#fff" stroke-width="2"/><path d="M196 91 l7 7 -7 7 -7-7z" fill="#f5c400" stroke="#111" stroke-width="1.6"/>
         <rect x="226" y="62" width="50" height="22" fill="#f5c400" stroke="#fff" stroke-width="2"/><text x="251" y="78" fill="#111" font-size="13" font-weight="700" text-anchor="middle" font-family="Arial">CE-1</text>
       </svg>
-      <p>צלמו את האתר או בחרו תמונה קיימת, ואז לחצו על כל נקודה כדי לסמן אותה. במחשב אפשר גם לגרור תמונה לכאן או להדביק עם Ctrl+V.</p>
+      <p data-i="emptyP"></p>
       <div class="row">
-        <button class="ib main" id="bCam2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>צלם תמונה</button>
-        <button class="ib" id="bOpen2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>בחר מהגלריה</button>
+        <button class="ib main" id="bCam2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i="cam2"></span></button>
+        <button class="ib" id="bOpen2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span data-i="open2"></span></button>
       </div>
+      <div class="langs" role="group" aria-label="Language"></div>
     </div>
     <div id="zoomBox" hidden>
-      <button class="ib" id="zIn" title="הגדל">+</button>
-      <button class="ib" id="zOut" title="הקטן">−</button>
-      <button class="ib" id="zFit" title="התאם למסך"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="ib" id="zIn" data-it="zIn">+</button>
+      <button class="ib" id="zOut" data-it="zOut">−</button>
+      <button class="ib" id="zFit" data-it="zFit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
     <input id="ren" type="text" spellcheck="false" autocomplete="off" hidden>
     <div id="sheet" hidden>
       <div class="in">
-        <div class="row" style="align-items:center"><h2 style="flex:1">הגדרות ועוד</h2><button class="ib" id="bClose" style="flex:none">סגור</button></div>
+        <div class="row" style="align-items:center"><h2 style="flex:1" data-i="tMenu"></h2><button class="ib" id="bClose" style="flex:none" data-i="close"></button></div>
         <section>
-          <h3>שמירת העבודה</h3>
-          <p class="hint" id="autoNote">העבודה נשמרת אוטומטית במכשיר הזה, ותחזור כשתפתחו את הכלי שוב.</p>
-          <div class="row"><button class="ib main" id="bSaveWork">שמור עבודה לקובץ</button><button class="ib" id="bOpenWork">פתח עבודה</button></div>
-          <button class="ib" id="bNew">התחל עבודה חדשה</button>
-          <p class="hint">קובץ עבודה כולל את התמונה, הסימונים, שם הפרויקט וסוגי החיישנים. אפשר להמשיך ממנו במחשב אחר או בטלפון.</p>
+          <h3 data-i="langH"></h3>
+          <div class="langs" role="group" aria-label="Language"></div>
         </section>
         <section>
-          <h3>רשימת נקודות לאקסל</h3>
-          <div class="row"><button class="ib main" id="bXlsx">ייצוא רשימה</button><button class="ib" id="bXlsxShare">שתף רשימה</button></div>
-          <p class="hint">קובץ אקסל: שם הפרויקט בשורה הראשונה, ומתחתיו סוג החיישן ושם הקוד של כל נקודה שסימנת.</p>
+          <h3 data-i="workH"></h3>
+          <p class="hint" id="autoNote" data-i="autoNote"></p>
+          <div class="row"><button class="ib main" id="bSaveWork" data-i="saveWork"></button><button class="ib" id="bOpenWork" data-i="openWork"></button></div>
+          <button class="ib" id="bNew" data-i="newWork"></button>
+          <p class="hint" data-i="workHint"></p>
+        </section>
+        <section>
+          <h3 data-i="xlsxH"></h3>
+          <div class="row"><button class="ib main" id="bXlsx" data-i="xlsx"></button><button class="ib" id="bXlsxShare" data-i="xlsxShare"></button></div>
+          <p class="hint" data-i="xlsxHint"></p>
         </section>
         <section id="typesSec">
-          <h3>סוגי נקודות וחיישנים</h3>
+          <h3 data-i="typesH"></h3>
           <div id="typeRows" style="display:grid;gap:6px"></div>
-          <h3 style="margin-top:6px">הוספת סוג חדש</h3>
+          <h3 style="margin-top:6px" data-i="addTypeH"></h3>
           <div class="addgrid">
-            <input class="fld" id="nName" type="text" placeholder="שם, למשל מד הטיה">
-            <input class="fld ltr" id="nDef" type="text" placeholder="שם ראשון, TM-1" spellcheck="false">
+            <input class="fld" id="nName" type="text" data-ip="nNamePh">
+            <input class="fld ltr" id="nDef" type="text" data-ip="nDefPh" spellcheck="false">
           </div>
           <div class="trow" style="grid-template-columns:40px minmax(0,1fr) minmax(0,1fr)">
-            <input type="color" id="nColor" value="#7b3fe4" aria-label="צבע">
-            <select id="nShape" class="fld"><option value="circle">עיגול</option><option value="tri">משולש</option><option value="diamond">מעוין</option><option value="square" selected>ריבוע</option></select>
-            <button class="ib main" id="bAddType">הוסף סוג</button>
+            <input type="color" id="nColor" value="#7b3fe4" data-ia="color">
+            <select id="nShape" class="fld"><option value="circle" data-i="sh_circle"></option><option value="tri" data-i="sh_tri"></option><option value="diamond" data-i="sh_diamond"></option><option value="square" data-i="sh_square" selected></option></select>
+            <button class="ib main" id="bAddType" data-i="addType"></button>
           </div>
         </section>
         <section>
-          <h3>רשימה מוכנה ל<span id="listType">פריזמות</span></h3>
+          <h3 id="listH"></h3>
           <textarea id="list" spellcheck="false" placeholder="B87-1&#10;B87-2&#10;B87a-1"></textarea>
-          <div class="row"><button class="ib" id="bUseList">השתמש ברשימה</button><button class="ib" id="bClearList">בטל רשימה</button></div>
+          <div class="row"><button class="ib" id="bUseList" data-i="useList"></button><button class="ib" id="bClearList" data-i="clearList"></button></div>
           <div id="listStatus"></div>
-          <p class="hint">שם בכל שורה, אפשר להדביק עמודה מאקסל. הרשימה חלה על הסוג שנבחר למטה. כל לחיצה לוקחת את השם הבא.</p>
+          <p class="hint" data-i="listHint"></p>
         </section>
         <section>
-          <h3>גודל התוויות: <span id="sizeVal">20</span></h3>
+          <h3><span data-i="sizeH"></span>: <span id="sizeVal">20</span></h3>
           <input type="range" id="size" min="8" max="160" value="20">
-          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="stamp" checked> שם הפרויקט ותאריך בפינת התמונה</label>
-          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="legend" checked> מקרא בתמונה כשיש יותר מסוג אחד</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="stamp" checked> <span data-i="stamp"></span></label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="legend" checked> <span data-i="legend"></span></label>
         </section>
         <section>
-          <h3>מיקומים לשימוש חוזר</h3>
-          <div class="row"><button class="ib" id="bSaveJson">שמור מיקומים</button><button class="ib" id="bLoadJson">טען מיקומים</button></div>
-          <p class="hint">שומר קובץ קטן עם השמות והמיקומים. בפעם הבאה, עם תמונה מאותה זווית, טוענים אותו והסימון חוזר.</p>
+          <h3 data-i="posH"></h3>
+          <div class="row"><button class="ib" id="bSaveJson" data-i="savePos"></button><button class="ib" id="bLoadJson" data-i="loadPos"></button></div>
+          <p class="hint" data-i="posHint"></p>
         </section>
         <section>
-          <button class="ib" id="bClearAll">נקה את כל הסימונים</button>
-          <p class="hint">גרירה של תווית או נקודה מזיזה אותה. נגיעה כפולה על תווית משנה את השם. שתי אצבעות מגדילות ומזיזות את התמונה.</p>
+          <button class="ib" id="bClearAll" data-i="clearAll"></button>
+          <p class="hint" data-i="helpHint"></p>
         </section>
       </div>
     </div>
@@ -174,12 +183,12 @@ button,input,textarea{font:inherit;color:inherit}
 
   <footer id="dock">
     <div id="seg"></div>
-    <div id="nextRow"><label for="next" id="nextLbl">שם הפריזמה הבאה</label><input id="next" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"></div>
+    <div id="nextRow"><label for="next" id="nextLbl"></label><input id="next" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"></div>
     <div id="acts">
-      <button class="ib" id="bUndo" title="בטל"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="t">בטל</span></button>
-      <button class="ib" id="bDel" title="מחק נבחר" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="t">מחק</span></button>
-      <button class="ib" id="bSave" title="שמור תמונה" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">שמור</span></button>
-      <button class="ib main" id="bShare" title="שתף" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg><span class="t">שתף</span></button>
+      <button class="ib" id="bUndo" data-it="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="t" data-i="undo"></span></button>
+      <button class="ib" id="bDel" data-it="delT" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="t" data-i="delB"></span></button>
+      <button class="ib" id="bSave" data-it="saveT" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t" data-i="save"></span></button>
+      <button class="ib main" id="bShare" data-it="share" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg><span class="t" data-i="share"></span></button>
     </div>
   </footer>
 </div>
@@ -192,6 +201,12 @@ button,input,textarea{font:inherit;color:inherit}
 <script>
 {
 const $ = id => document.getElementById(id);
+const I18N = {"he": {"projPh": "שם הפרויקט", "tCam": "צלם", "tOpen": "בחר תמונה", "tMenu": "הגדרות ועוד", "emptyP": "צלמו את האתר או בחרו תמונה קיימת, ואז לחצו על כל נקודה כדי לסמן אותה. במחשב אפשר גם לגרור תמונה לכאן או להדביק עם Ctrl+V.", "cam2": "צלם תמונה", "open2": "בחר מהגלריה", "zIn": "הגדל", "zOut": "הקטן", "zFit": "התאם למסך", "close": "סגור", "langH": "שפה", "workH": "שמירת העבודה", "autoNote": "העבודה נשמרת אוטומטית במכשיר הזה, ותחזור כשתפתחו את הכלי שוב.", "autoOff": "שמירה אוטומטית לא זמינה כאן. השתמשו ב\"שמור עבודה לקובץ\".", "saveWork": "שמור עבודה לקובץ", "openWork": "פתח עבודה", "newWork": "התחל עבודה חדשה", "newConfirm": "לחצו שוב כדי לנקות את התמונה והסימונים", "workHint": "קובץ עבודה כולל את התמונה, הסימונים, שם הפרויקט וסוגי החיישנים. אפשר להמשיך ממנו במחשב אחר או בטלפון.", "xlsxH": "רשימת נקודות לאקסל", "xlsx": "ייצוא רשימה", "xlsxShare": "שתף רשימה", "xlsxHint": "קובץ אקסל: שם הפרויקט בשורה הראשונה, ומתחתיו סוג החיישן ושם הקוד של כל נקודה שסימנת.", "typesH": "סוגי נקודות וחיישנים", "addTypeH": "הוספת סוג חדש", "nNamePh": "שם, למשל מד הטיה", "nDefPh": "שם ראשון, TM-1", "color": "צבע", "sh_circle": "עיגול", "sh_tri": "משולש", "sh_diamond": "מעוין", "sh_square": "ריבוע", "addType": "הוסף סוג", "delType": "מחק סוג", "typeName": "שם הסוג", "addTypeT": "הוסף סוג חיישן", "listH": "רשימה מוכנה ל{type}", "useList": "השתמש ברשימה", "clearList": "בטל רשימה", "listHint": "שם בכל שורה, אפשר להדביק עמודה מאקסל. הרשימה חלה על הסוג שנבחר למטה. כל לחיצה לוקחת את השם הבא.", "sizeH": "גודל התוויות", "stamp": "שם הפרויקט ותאריך בפינת התמונה", "legend": "מקרא בתמונה כשיש יותר מסוג אחד", "posH": "מיקומים לשימוש חוזר", "savePos": "שמור מיקומים", "loadPos": "טען מיקומים", "posHint": "שומר קובץ קטן עם השמות והמיקומים. בפעם הבאה, עם תמונה מאותה זווית, טוענים אותו והסימון חוזר.", "clearAll": "נקה את כל הסימונים", "helpHint": "גרירה של תווית או נקודה מזיזה אותה. נגיעה כפולה על תווית משנה את השם. שתי אצבעות מגדילות ומזיזות את התמונה.", "undo": "בטל", "delB": "מחק", "delT": "מחק נבחר", "save": "שמור", "saveT": "שמור תמונה", "share": "שתף", "ty_prism": "פריזמה", "ty_ref": "רפרנס", "ty_ce": "עין חתול", "nx_prism": "שם הפריזמה הבאה", "nx_ref": "שם הרפרנס הבא", "nx_ce": "שם עין החתול הבאה", "nextFor": "השם הבא ל{name}", "noUndo": "אין מה לבטל", "notImage": "זה לא קובץ תמונה", "imgFail": "הדפדפן לא הצליח לפתוח את התמונה. נסו JPG או PNG", "imgLoaded": "התמונה נטענה. לחצו על הנקודה הראשונה", "workOpened": "העבודה נפתחה", "listDone": "הרשימה הסתיימה", "typeNamePrompt": "הקלידו שם בשדה למטה", "listEndVal": "— הרשימה הסתיימה —", "listStatus": "רשימת {type} פעילה: {i} מתוך {n}", "listEnded": " (הסתיימה)", "listEmpty": "הרשימה ריקה", "listActive": "רשימה של {n} שמות ל{type} פעילה", "cleared": "כל הסימונים נמחקו. \"בטל\" מחזיר אותם", "saved": "הקובץ נשמר", "hostNA": "האפליקציה כאן לא שומרת קבצים. פתחו את הדף בדפדפן", "savedDl": "הקובץ נשמר בתיקיית ההורדות", "shareFallback": "שיתוף ישיר לא זמין כאן, אז התמונה נשמרה. אפשר לשתף אותה מהגלריה", "noMarks": "אין סימונים לשמור", "openImgFirst": "קודם פתחו תמונה, ואז טענו מיקומים", "loadedN": "נטענו {n} סימונים", "posFail": "לא הצלחתי לקרוא את קובץ המיקומים", "hasMarksType": "יש סימונים מהסוג הזה. מחקו אותם קודם", "needTypeName": "תנו שם לסוג החדש", "typeAdded": "נוסף הסוג \"{name}\". לחצו על התמונה כדי לסמן", "noImgSave": "אין עדיין תמונה לשמור", "workFail": "לא הצלחתי לקרוא את קובץ העבודה", "noImgInFile": "בקובץ הזה אין תמונה", "workOpenedN": "העבודה נפתחה: {n} סימונים", "restored": "העבודה האחרונה שוחזרה", "noPoints": "אין עדיין נקודות מסומנות", "xlsxFallback": "שיתוף ישיר של אקסל לא זמין כאן, אז הקובץ נשמר. אפשר לשתף אותו מהקבצים", "listTitle": "רשימת נקודות", "fMark": "סימון", "fWork": "עבודה", "fPos": "מיקומים", "fList": "רשימת_נקודות", "fListDef": "רשימה"}, "en": {"projPh": "Project name", "tCam": "Take photo", "tOpen": "Choose photo", "tMenu": "Settings and more", "emptyP": "Take a photo of the site or choose an existing one, then tap each point to mark it. On a computer you can also drag a photo here or paste it with Ctrl+V.", "cam2": "Take photo", "open2": "From gallery", "zIn": "Zoom in", "zOut": "Zoom out", "zFit": "Fit to screen", "close": "Close", "langH": "Language", "workH": "Saving your work", "autoNote": "Your work is saved automatically on this device and comes back when you open the tool again.", "autoOff": "Autosave isn't available here. Use \"Save work to file\".", "saveWork": "Save work to file", "openWork": "Open work", "newWork": "Start new work", "newConfirm": "Tap again to clear the photo and marks", "workHint": "A work file holds the photo, the marks, the project name and the sensor types. You can continue from it on another computer or phone.", "xlsxH": "Point list for Excel", "xlsx": "Export list", "xlsxShare": "Share list", "xlsxHint": "Excel file: the project name in the first row, then the sensor type and code name of every point you marked.", "typesH": "Point and sensor types", "addTypeH": "Add a new type", "nNamePh": "Name, e.g. Tiltmeter", "nDefPh": "First name, TM-1", "color": "Color", "sh_circle": "Circle", "sh_tri": "Triangle", "sh_diamond": "Diamond", "sh_square": "Square", "addType": "Add type", "delType": "Delete type", "typeName": "Type name", "addTypeT": "Add sensor type", "listH": "Ready list for {type}", "useList": "Use list", "clearList": "Cancel list", "listHint": "One name per line; you can paste a column from Excel. The list applies to the type selected below. Each tap takes the next name.", "sizeH": "Label size", "stamp": "Project name and date in the photo corner", "legend": "Legend on the photo when there is more than one type", "posH": "Reusable positions", "savePos": "Save positions", "loadPos": "Load positions", "posHint": "Saves a small file with the names and positions. Next time, with a photo from the same angle, load it and the marks come back.", "clearAll": "Clear all marks", "helpHint": "Drag a label or point to move it. Double-tap a label to rename it. Use two fingers to zoom and move the photo.", "undo": "Undo", "delB": "Delete", "delT": "Delete selected", "save": "Save", "saveT": "Save photo", "share": "Share", "ty_prism": "Prism", "ty_ref": "Reference", "ty_ce": "Cat's eye", "nx_prism": "Next prism name", "nx_ref": "Next reference name", "nx_ce": "Next cat's eye name", "nextFor": "Next {name} name", "noUndo": "Nothing to undo", "notImage": "That's not an image file", "imgFail": "The browser couldn't open the photo. Try JPG or PNG", "imgLoaded": "Photo loaded. Tap the first point", "workOpened": "Work opened", "listDone": "The list is finished", "typeNamePrompt": "Type a name in the field below", "listEndVal": "— list finished —", "listStatus": "{type} list active: {i} of {n}", "listEnded": " (finished)", "listEmpty": "The list is empty", "listActive": "List of {n} names for {type} is active", "cleared": "All marks cleared. \"Undo\" brings them back", "saved": "File saved", "hostNA": "This app can't save files here. Open the page in a browser", "savedDl": "File saved to Downloads", "shareFallback": "Direct sharing isn't available here, so the photo was saved. You can share it from your gallery", "noMarks": "No marks to save", "openImgFirst": "Open a photo first, then load positions", "loadedN": "Loaded {n} marks", "posFail": "Couldn't read the positions file", "hasMarksType": "This type has marks. Delete them first", "needTypeName": "Give the new type a name", "typeAdded": "Added \"{name}\". Tap the photo to mark", "noImgSave": "No photo to save yet", "workFail": "Couldn't read the work file", "noImgInFile": "This file has no photo", "workOpenedN": "Work opened: {n} marks", "restored": "Your last work was restored", "noPoints": "No points marked yet", "xlsxFallback": "Direct Excel sharing isn't available here, so the file was saved. You can share it from your files", "listTitle": "Point list", "fMark": "marked", "fWork": "work", "fPos": "positions", "fList": "point_list", "fListDef": "list"}, "es": {"projPh": "Nombre del proyecto", "tCam": "Tomar foto", "tOpen": "Elegir foto", "tMenu": "Ajustes y más", "emptyP": "Toma una foto del sitio o elige una existente y luego toca cada punto para marcarlo. En el ordenador también puedes arrastrar una foto aquí o pegarla con Ctrl+V.", "cam2": "Tomar foto", "open2": "De la galería", "zIn": "Acercar", "zOut": "Alejar", "zFit": "Ajustar a la pantalla", "close": "Cerrar", "langH": "Idioma", "workH": "Guardar el trabajo", "autoNote": "Tu trabajo se guarda automáticamente en este dispositivo y vuelve cuando abres la herramienta de nuevo.", "autoOff": "El guardado automático no está disponible aquí. Usa \"Guardar trabajo en archivo\".", "saveWork": "Guardar trabajo en archivo", "openWork": "Abrir trabajo", "newWork": "Empezar un trabajo nuevo", "newConfirm": "Toca de nuevo para borrar la foto y las marcas", "workHint": "Un archivo de trabajo contiene la foto, las marcas, el nombre del proyecto y los tipos de sensor. Puedes continuar desde él en otro ordenador o teléfono.", "xlsxH": "Lista de puntos para Excel", "xlsx": "Exportar lista", "xlsxShare": "Compartir lista", "xlsxHint": "Archivo de Excel: el nombre del proyecto en la primera fila y, debajo, el tipo de sensor y el código de cada punto marcado.", "typesH": "Tipos de puntos y sensores", "addTypeH": "Añadir un tipo nuevo", "nNamePh": "Nombre, p. ej. Inclinómetro", "nDefPh": "Primer nombre, TM-1", "color": "Color", "sh_circle": "Círculo", "sh_tri": "Triángulo", "sh_diamond": "Rombo", "sh_square": "Cuadrado", "addType": "Añadir tipo", "delType": "Eliminar tipo", "typeName": "Nombre del tipo", "addTypeT": "Añadir tipo de sensor", "listH": "Lista preparada para {type}", "useList": "Usar lista", "clearList": "Cancelar lista", "listHint": "Un nombre por línea; puedes pegar una columna de Excel. La lista se aplica al tipo elegido abajo. Cada toque toma el siguiente nombre.", "sizeH": "Tamaño de las etiquetas", "stamp": "Nombre del proyecto y fecha en la esquina de la foto", "legend": "Leyenda en la foto cuando hay más de un tipo", "posH": "Posiciones reutilizables", "savePos": "Guardar posiciones", "loadPos": "Cargar posiciones", "posHint": "Guarda un archivo pequeño con los nombres y las posiciones. La próxima vez, con una foto desde el mismo ángulo, cárgalo y las marcas vuelven.", "clearAll": "Borrar todas las marcas", "helpHint": "Arrastra una etiqueta o un punto para moverlo. Toca dos veces una etiqueta para renombrarla. Usa dos dedos para hacer zoom y mover la foto.", "undo": "Deshacer", "delB": "Borrar", "delT": "Borrar seleccionado", "save": "Guardar", "saveT": "Guardar foto", "share": "Compartir", "ty_prism": "Prisma", "ty_ref": "Referencia", "ty_ce": "Ojo de gato", "nx_prism": "Nombre del siguiente prisma", "nx_ref": "Nombre de la siguiente referencia", "nx_ce": "Nombre del siguiente ojo de gato", "nextFor": "Siguiente nombre de {name}", "noUndo": "Nada que deshacer", "notImage": "Eso no es un archivo de imagen", "imgFail": "El navegador no pudo abrir la foto. Prueba con JPG o PNG", "imgLoaded": "Foto cargada. Toca el primer punto", "workOpened": "Trabajo abierto", "listDone": "La lista terminó", "typeNamePrompt": "Escribe un nombre en el campo de abajo", "listEndVal": "— lista terminada —", "listStatus": "Lista de {type} activa: {i} de {n}", "listEnded": " (terminada)", "listEmpty": "La lista está vacía", "listActive": "Lista de {n} nombres para {type} activa", "cleared": "Se borraron todas las marcas. \"Deshacer\" las recupera", "saved": "Archivo guardado", "hostNA": "Esta app no puede guardar archivos aquí. Abre la página en un navegador", "savedDl": "Archivo guardado en Descargas", "shareFallback": "Compartir directamente no está disponible aquí, así que la foto se guardó. Puedes compartirla desde la galería", "noMarks": "No hay marcas para guardar", "openImgFirst": "Primero abre una foto y luego carga las posiciones", "loadedN": "Se cargaron {n} marcas", "posFail": "No se pudo leer el archivo de posiciones", "hasMarksType": "Este tipo tiene marcas. Bórralas primero", "needTypeName": "Ponle un nombre al tipo nuevo", "typeAdded": "Se añadió \"{name}\". Toca la foto para marcar", "noImgSave": "Todavía no hay foto para guardar", "workFail": "No se pudo leer el archivo de trabajo", "noImgInFile": "Este archivo no tiene foto", "workOpenedN": "Trabajo abierto: {n} marcas", "restored": "Se restauró tu último trabajo", "noPoints": "Todavía no hay puntos marcados", "xlsxFallback": "Compartir Excel directamente no está disponible aquí, así que el archivo se guardó. Puedes compartirlo desde tus archivos", "listTitle": "Lista de puntos", "fMark": "marcado", "fWork": "trabajo", "fPos": "posiciones", "fList": "lista_puntos", "fListDef": "lista"}};
+const LANGS = [['he','עברית','rtl'],['en','English','ltr'],['es','Español','ltr']];
+let lang = 'he';
+try { const sl = JSON.parse(localStorage.getItem('markTool') || '{}').lang; if (I18N[sl]) lang = sl; else { const nl = (navigator.language || '').slice(0, 2); lang = I18N[nl] ? nl : (nl === 'iw' ? 'he' : 'en'); } } catch (e) {}
+const t = (k, v) => { let s = (I18N[lang] && I18N[lang][k]) ?? I18N.he[k] ?? k; if (v) for (const n in v) s = s.split('{' + n + '}').join(v[n]); return s; };
+const RTL = () => lang === 'he';
 const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BUILTIN = [
   {k:'prism', name:'פריזמה', next:'שם הפריזמה הבאה', color:'#d71f26', def:'B87-1', shape:'circle'},
@@ -201,8 +216,8 @@ const BUILTIN = [
 let TYPES = {}, KEYS = [];
 function setTypes(arr){ TYPES = {}; KEYS = []; arr.forEach(t => { if (t && t.k && !TYPES[t.k]) { TYPES[t.k] = t; KEYS.push(t.k); } }); }
 function typeList(){ return KEYS.map(k => TYPES[k]); }
-function T(k){ return TYPES[k] || {k, name:k, color:'#888888', shape:'circle', def:'X-1'}; }
-function nextLbl(t){ return t.next || `השם הבא ל${t.name}`; }
+function T(k){ const o = TYPES[k]; if (!o) return {k, name:k, color:'#888888', shape:'circle', def:'X-1'}; return (o.custom || o.renamed) ? o : {...o, name:t('ty_' + k)}; }
+function nextLbl(o){ const raw = TYPES[o.k]; return raw && !raw.custom && !raw.renamed ? t('nx_' + o.k) : t('nextFor', {name:o.name}); }
 function ink(c){ const h = c.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16); const L = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; return L > .62 ? '#111111' : '#ffffff'; }
 setTypes(BUILTIN.map(t => ({...t})));
 const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
@@ -217,14 +232,14 @@ let view = {s:1, ox:0, oy:0};
 let hover = null, dl = null, proj = '';
 
 try { const st = JSON.parse(localStorage.getItem('markTool') || '{}'); if (Array.isArray(st.types) && st.types.length) setTypes(st.types); if (st.next) Object.assign(next, st.next); KEYS.forEach(k => { if (!next[k]) next[k] = TYPES[k].def; }); if (TYPES[st.active]) active = st.active; if (st.proj) proj = st.proj; } catch (e) {}
-function remember(){ try { localStorage.setItem('markTool', JSON.stringify({next, active, proj, types:typeList()})); } catch (e) {} }
+function remember(){ try { localStorage.setItem('markTool', JSON.stringify({next, active, proj, lang, types:typeList()})); } catch (e) {} }
 try { window.claude?.use?.('downloads').then(d => { dl = d; }).catch(() => {}); } catch (e) {}
 
 function toast(m){ const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(t.h); t.h = setTimeout(() => t.style.opacity = 0, 2200); }
 function state(){ return JSON.stringify({marks, size, next, list}); }
 function snap(){ hist.push(state()); if (hist.length > 200) hist.shift(); }
 function undo(){
-  if (!hist.length) { toast('אין מה לבטל'); return; }
+  if (!hist.length) { toast(t('noUndo')); return; }
   const s = JSON.parse(hist.pop());
   marks = s.marks; size = s.size; next = s.next; list = s.list; selected = -1;
   sync(); draw();
@@ -278,8 +293,8 @@ function drawLegend(g, W, H){
   g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(x, y, w, h); g.lineWidth = Math.max(1, size * .06); g.strokeStyle = '#1a1a1a'; g.strokeRect(x, y, w, h);
   used.forEach((k, i) => {
     const cy = y + pad * .6 + rowH * (i + .5);
-    shape(g, k, x + w - pad - r * 1.3, cy, r); g.fillStyle = T(k).color; g.fill(); g.lineWidth = Math.max(1, r * .3); g.strokeStyle = '#1a1a1a'; g.stroke();
-    g.fillStyle = '#16181c'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(T(k).name, x + w - pad * 2 - r * 2.6, cy);
+    const rt = RTL(); shape(g, k, rt ? x + w - pad - r * 1.3 : x + pad + r * 1.3, cy, r); g.fillStyle = T(k).color; g.fill(); g.lineWidth = Math.max(1, r * .3); g.strokeStyle = '#1a1a1a'; g.stroke();
+    g.fillStyle = '#16181c'; g.textAlign = rt ? 'right' : 'left'; g.textBaseline = 'middle'; g.fillText(T(k).name, rt ? x + w - pad * 2 - r * 2.6 : x + pad * 2 + r * 2.6, cy);
   });
 }
 function drawStamp(g, W){
@@ -292,7 +307,7 @@ function drawStamp(g, W){
   g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(W - x0 - w, y0, w, h);
   g.fillStyle = '#d71f26'; g.fillRect(W - x0 - fs * .22, y0, fs * .22, h);
   g.lineWidth = Math.max(1, size * .06); g.strokeStyle = '#1a1a1a'; g.strokeRect(W - x0 - w, y0, w, h);
-  g.textAlign = 'right'; g.textBaseline = 'top'; g.direction = 'rtl';
+  g.textAlign = 'right'; g.textBaseline = 'top'; g.direction = /[\u0590-\u05FF]/.test(proj) ? 'rtl' : 'ltr';
   g.fillStyle = '#16181c'; g.font = `bold ${fs}px Arial, "Segoe UI", sans-serif`; g.fillText(proj.trim(), W - x0 - pad, y0 + pad * .7);
   g.fillStyle = '#5d636d'; g.font = `${fs * .75}px Arial, "Segoe UI", sans-serif`; g.fillText(date, W - x0 - pad, y0 + pad * .7 + fs * 1.3);
   g.direction = 'inherit';
@@ -335,21 +350,21 @@ cv.addEventListener('wheel', e => { if (!img) return; e.preventDefault(); const 
 /* ---------- image loading ---------- */
 function loadFile(f, restore){
   if (!f) return;
-  if (!restore && !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name || '')) { toast('זה לא קובץ תמונה'); return; }
+  if (!restore && !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name || '')) { toast(t('notImage')); return; }
   const im = new Image();
   im.onload = () => {
-    if (restore) { img = im; imgBlob = f; imgName = restore.imgName || 'סימון'; marks = restore.marks || []; size = restore.size || 20; hist = []; }
+    if (restore) { img = im; imgBlob = f; imgName = restore.imgName || t('fMark'); marks = restore.marks || []; size = restore.size || 20; hist = []; }
     else {
       if (img && marks.length) snap();
       img = im; imgBlob = f; marks = []; selected = -1; const base = (f.name || '').replace(/\.[^.]+$/, '');
       const d = new Date(), p = x => String(x).padStart(2, '0');
-      imgName = (!base || /^(image|img|photo|תמונה_מודבקת)/i.test(base)) ? `סימון_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}` : base + '_סימון';
+      imgName = (!base || /^(image|img|photo|תמונה_מודבקת)/i.test(base)) ? `${t('fMark')}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}` : base + '_' + t('fMark');
       size = Math.max(10, Math.round(im.naturalWidth / 75));
     }
     $('size').value = size; $('empty').hidden = true; $('zoomBox').hidden = false; fit(); sync();
-    toast(restore ? (restore.msg || 'העבודה נפתחה') : 'התמונה נטענה. לחצו על הנקודה הראשונה');
+    toast(restore ? (restore.msg || t('workOpened')) : t('imgLoaded'));
   };
-  im.onerror = () => toast('הדפדפן לא הצליח לפתוח את התמונה. נסו JPG או PNG');
+  im.onerror = () => toast(t('imgFail'));
   im.src = URL.createObjectURL(f);
 }
 ['bCam','bCam2'].forEach(id => $(id).onclick = () => $('fCam').click());
@@ -442,7 +457,7 @@ cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pts
 function addMark(p, keep){
   if (p.x < 0 || p.y < 0 || p.x > img.naturalWidth || p.y > img.naturalHeight) return;
   const name = curName();
-  if (!name) { toast(list && list.t === active ? 'הרשימה הסתיימה' : 'הקלידו שם בשדה למטה'); return; }
+  if (!name) { toast(list && list.t === active ? t('listDone') : t('typeNamePrompt')); return; }
   snap();
   const m = {t:active, name, px:p.x, py:p.y, lx:p.x + size * 2.6, ly:p.y - size * 2.2};
   marks.push(m); const b = box(m);
@@ -476,12 +491,12 @@ function sw(k){ const c = esc(T(k).color), sh = T(k).shape;
   return `<svg viewBox="0 0 16 16" fill="${c}" stroke="#1a1a1a" stroke-width="1.4" stroke-linejoin="round">${d}</svg>`; }
 function renderTypes(){
   if (!TYPES[active]) active = KEYS[0];
-  $('seg').innerHTML = KEYS.map(k => `<button type="button" data-k="${esc(k)}" style="--c:${esc(T(k).color)}">${sw(k)}<span>${esc(T(k).name)}</span><span class="n" id="n_${esc(k)}"></span></button>`).join('') + '<button type="button" class="add" data-add="1" title="הוסף סוג חיישן">+</button>';
-  $('typeRows').innerHTML = KEYS.map(k => { const t = T(k); return `<div class="trow" data-k="${esc(k)}">
-    <input type="color" value="${esc(t.color)}" data-f="color" aria-label="צבע">
-    <input type="text" value="${esc(t.name)}" data-f="name" aria-label="שם הסוג">
-    <select data-f="shape">${[['circle','עיגול'],['tri','משולש'],['diamond','מעוין'],['square','ריבוע']].map(([v, l]) => `<option value="${v}"${t.shape === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
-    <button class="x" data-del="1" title="מחק סוג"${t.custom ? '' : ' disabled'}>✕</button></div>`; }).join('');
+  $('seg').innerHTML = KEYS.map(k => `<button type="button" data-k="${esc(k)}" style="--c:${esc(T(k).color)}">${sw(k)}<span>${esc(T(k).name)}</span><span class="n" id="n_${esc(k)}"></span></button>`).join('') + `<button type="button" class="add" data-add="1" title="${esc(t('addTypeT'))}">+</button>`;
+  $('typeRows').innerHTML = KEYS.map(k => { const o = T(k); return `<div class="trow" data-k="${esc(k)}">
+    <input type="color" value="${esc(o.color)}" data-f="color" aria-label="${esc(t('color'))}">
+    <input type="text" value="${esc(o.name)}" data-f="name" aria-label="${esc(t('typeName'))}">
+    <select data-f="shape">${['circle','tri','diamond','square'].map(v => [v, t('sh_' + v)]).map(([v, l]) => `<option value="${v}"${o.shape === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="x" data-del="1" title="${esc(t('delType'))}"${o.custom ? '' : ' disabled'}>✕</button></div>`; }).join('');
 }
 $('seg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -490,23 +505,35 @@ $('seg').addEventListener('click', e => {
 });
 $('typeRows').addEventListener('input', e => {
   const row = e.target.closest('.trow'), f = e.target.dataset.f; if (!row || !f) return;
-  const t = TYPES[row.dataset.k]; if (f === 'name') { if (!e.target.value.trim()) return; t.name = e.target.value.trim(); delete t.next; } else t[f] = e.target.value;
+  const ty = TYPES[row.dataset.k]; if (f === 'name') { if (!e.target.value.trim()) return; ty.name = e.target.value.trim(); ty.renamed = true; delete ty.next; } else ty[f] = e.target.value;
   remember(); refreshSeg(); sync(); draw();
 });
 $('typeRows').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return; const k = b.closest('.trow').dataset.k;
-  if (marks.some(m => m.t === k)) { toast('יש סימונים מהסוג הזה. מחקו אותם קודם'); return; }
+  if (marks.some(m => m.t === k)) { toast(t('hasMarksType')); return; }
   setTypes(typeList().filter(t => t.k !== k)); remember(); renderTypes(); sync(); draw();
 });
 function refreshSeg(){ const keep = $('typeRows').contains(document.activeElement); KEYS.forEach(k => { const b = $('seg').querySelector(`[data-k="${CSS.escape(k)}"]`); if (b) { b.style.setProperty('--c', T(k).color); b.querySelector('svg').outerHTML = sw(k); b.children[1].textContent = T(k).name; } }); if (!keep) renderTypes(); }
 $('bAddType').onclick = () => {
-  const name = $('nName').value.trim(); if (!name) { toast('תנו שם לסוג החדש'); $('nName').focus(); return; }
+  const name = $('nName').value.trim(); if (!name) { toast(t('needTypeName')); $('nName').focus(); return; }
   const k = 'c' + Date.now().toString(36), def = $('nDef').value.trim() || 'S-1';
   setTypes([...typeList(), {k, name, color:$('nColor').value, shape:$('nShape').value, def, custom:true}]);
   next[k] = def; active = k; $('nName').value = ''; $('nDef').value = '';
-  remember(); renderTypes(); sync(); draw(); $('sheet').hidden = true; toast(`נוסף הסוג "${name}". לחצו על התמונה כדי לסמן`);
+  remember(); renderTypes(); sync(); draw(); $('sheet').hidden = true; toast(t('typeAdded', {name}));
 };
 renderTypes();
+function applyLang(){
+  const L = LANGS.find(l => l[0] === lang); document.documentElement.lang = lang; document.title = {he:'סימון נקודות ניטור', en:'Monitoring Point Marker', es:'Marcado de puntos de monitoreo'}[lang]; document.documentElement.dir = L[2];
+  document.querySelectorAll('[data-i]').forEach(el => el.textContent = t(el.dataset.i));
+  document.querySelectorAll('[data-ip]').forEach(el => el.placeholder = t(el.dataset.ip));
+  document.querySelectorAll('[data-it]').forEach(el => el.title = t(el.dataset.it));
+  document.querySelectorAll('[data-ia]').forEach(el => el.setAttribute('aria-label', t(el.dataset.ia)));
+  if (autoOffNote()) $('autoNote').textContent = t('autoOff');
+  document.querySelectorAll('.langs').forEach(g => { g.innerHTML = LANGS.map(([c, n]) => `<button type="button" data-lang="${c}" aria-pressed="${c === lang}" lang="${c}">${n}</button>`).join(''); });
+  renderTypes(); sync(); draw();
+}
+function autoOffNote(){ try { return autoOff; } catch (e) { return false; } }
+document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b) return; lang = b.dataset.lang; remember(); applyLang(); });
 $('next').addEventListener('input', e => { if (list && list.t === active) return; next[active] = e.target.value; remember(); draw(); });
 function sync(){
   const Ty = T(active), onList = list && list.t === active;
@@ -515,9 +542,9 @@ function sync(){
   KEYS.forEach(k => { const n = marks.filter(m => m.t === k).length; $('n_' + k).textContent = n ? `(${n})` : ''; });
   $('nextLbl').textContent = nextLbl(Ty); $('dock').style.setProperty('--c', Ty.color);
   const ni = $('next'); ni.readOnly = !!onList;
-  if (onList) ni.value = list.names[list.idx] ?? '— הרשימה הסתיימה —'; else if (document.activeElement !== ni) ni.value = next[active];
-  $('listType').textContent = Ty.name;
-  $('listStatus').textContent = list ? `רשימת ${T(list.t).name} פעילה: ${Math.min(list.idx + 1, list.names.length)} מתוך ${list.names.length}${list.idx >= list.names.length ? ' (הסתיימה)' : ''}` : '';
+  if (onList) ni.value = list.names[list.idx] ?? t('listEndVal'); else if (document.activeElement !== ni) ni.value = next[active];
+  $('listH').textContent = t('listH', {type:Ty.name});
+  $('listStatus').textContent = list ? t('listStatus', {type:T(list.t).name, i:Math.min(list.idx + 1, list.names.length), n:list.names.length}) + (list.idx >= list.names.length ? t('listEnded') : '') : '';
   $('bDel').disabled = selected < 0; $('bSave').disabled = $('bShare').disabled = !img;
   $('sizeVal').textContent = size;
   autosave();
@@ -540,9 +567,9 @@ $('bClose').onclick = () => $('sheet').hidden = true;
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
 $('bUseList').onclick = () => {
   const names = $('list').value.split(/\r?\n|\t/).map(s => s.trim()).filter(Boolean);
-  if (!names.length) { toast('הרשימה ריקה'); return; }
+  if (!names.length) { toast(t('listEmpty')); return; }
   const used = new Set(marks.map(m => m.name)); let idx = 0; while (idx < names.length && used.has(names[idx])) idx++;
-  list = {t:active, names, idx}; sync(); draw(); $('sheet').hidden = true; toast(`רשימה של ${names.length} שמות ל${T(active).name} פעילה`);
+  list = {t:active, names, idx}; sync(); draw(); $('sheet').hidden = true; toast(t('listActive', {n:names.length, type:T(active).name}));
 };
 $('bClearList').onclick = () => { list = null; sync(); draw(); };
 $('size').addEventListener('pointerdown', snap);
@@ -553,7 +580,7 @@ $('proj').value = proj;
 $('proj').addEventListener('input', e => { proj = e.target.value; remember(); draw(); });
 $('proj').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
 function base(){ const pr = proj.trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pr ? pr + '_' : '') + imgName; }
-$('bClearAll').onclick = () => { if (!marks.length) return; snap(); marks = []; selected = -1; if (list) list.idx = 0; sync(); draw(); $('sheet').hidden = true; toast('כל הסימונים נמחקו. "בטל" מחזיר אותם'); };
+$('bClearAll').onclick = () => { if (!marks.length) return; snap(); marks = []; selected = -1; if (list) list.idx = 0; sync(); draw(); $('sheet').hidden = true; toast(t('cleared')); };
 
 /* ---------- save and share ---------- */
 function render(type, q){
@@ -563,14 +590,14 @@ function render(type, q){
 }
 async function saveFile(blob, name){
   if (dl) {
-    try { const r = await dl.save({filename:name, data:blob}); if (r.status === 'saved') toast('הקובץ נשמר'); return true; }
+    try { const r = await dl.save({filename:name, data:blob}); if (r.status === 'saved') toast(t('saved')); return true; }
     catch (e) {
       if (e && e.code === 'declined') return false;
-      if (e && e.code === 'host_unavailable') { toast('האפליקציה כאן לא שומרת קבצים. פתחו את הדף בדפדפן'); return false; }
+      if (e && e.code === 'host_unavailable') { toast(t('hostNA')); return false; }
     }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('הקובץ נשמר בתיקיית ההורדות'); return true;
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast(t('savedDl')); return true;
 }
 $('bSave').onclick = async () => { if (!img) return; selected = -1; draw(); const b = await render('image/png'); saveFile(b, base() + '.png'); };
 $('bShare').onclick = async () => {
@@ -579,25 +606,25 @@ $('bShare').onclick = async () => {
   try {
     if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:proj.trim() || imgName}); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
-  if (await saveFile(b, name)) toast('שיתוף ישיר לא זמין כאן, אז התמונה נשמרה. אפשר לשתף אותה מהגלריה');
+  if (await saveFile(b, name)) toast(t('shareFallback'));
 };
 $('bSaveJson').onclick = () => {
-  if (!img || !marks.length) { toast('אין סימונים לשמור'); return; }
+  if (!img || !marks.length) { toast(t('noMarks')); return; }
   const d = {tool:'סימון נקודות ניטור', version:3, project:proj.trim(), types:typeList(), image:imgName, width:img.naturalWidth, height:img.naturalHeight, size, marks};
-  saveFile(new Blob([JSON.stringify(d, null, 1)], {type:'application/json'}), base() + '_מיקומים.json');
+  saveFile(new Blob([JSON.stringify(d, null, 1)], {type:'application/json'}), base() + '_' + t('fPos') + '.json');
 };
 $('bLoadJson').onclick = () => $('fJson').click();
 $('fJson').onchange = e => { loadJson(e.target.files[0]); e.target.value = ''; };
 function loadJson(f){
   if (!f) return;
-  f.text().then(t => {
-    const d = JSON.parse(t); if (d.kind === 'work') { openWork(d); return; } mergeTypes(d.types); if (d.project && !proj.trim()) { proj = d.project; $('proj').value = proj; remember(); } if (!img) { toast('קודם פתחו תמונה, ואז טענו מיקומים'); return; }
+  f.text().then(txt => {
+    const d = JSON.parse(txt); if (d.kind === 'work') { openWork(d); return; } mergeTypes(d.types); if (d.project && !proj.trim()) { proj = d.project; $('proj').value = proj; remember(); } if (!img) { toast(t('openImgFirst')); return; }
     const sx = d.width ? img.naturalWidth / d.width : 1, sy = d.height ? img.naturalHeight / d.height : 1;
     snap();
     marks = (d.marks || []).map(m => ({t:TYPES[m.t] ? m.t : 'prism', name:String(m.name), px:m.px*sx, py:m.py*sy, lx:m.lx*sx, ly:m.ly*sy}));
     size = Math.round((d.size || size) * sx); $('size').value = size; selected = -1;
-    $('sheet').hidden = true; sync(); draw(); toast(`נטענו ${marks.length} סימונים`);
-  }).catch(() => toast('לא הצלחתי לקרוא את קובץ המיקומים'));
+    $('sheet').hidden = true; sync(); draw(); toast(t('loadedN', {n:marks.length}));
+  }).catch(() => toast(t('posFail')));
 }
 /* ---------- Excel list export (minimal xlsx writer, no library) ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -637,51 +664,51 @@ function listXlsx(){
     ['xl/styles.xml', styles]
   ]);
 }
-function listName(){ return (proj.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'רשימה') + '_רשימת_נקודות.xlsx'; }
-$('bXlsx').onclick = () => { if (!marks.length) { toast('אין עדיין נקודות מסומנות'); return; } saveFile(listXlsx(), listName()); };
+function listName(){ return (proj.trim().replace(/[\\/:*?"<>|]+/g, '-') || t('fListDef')) + '_' + t('fList') + '.xlsx'; }
+$('bXlsx').onclick = () => { if (!marks.length) { toast(t('noPoints')); return; } saveFile(listXlsx(), listName()); };
 $('bXlsxShare').onclick = async () => {
-  if (!marks.length) { toast('אין עדיין נקודות מסומנות'); return; }
+  if (!marks.length) { toast(t('noPoints')); return; }
   const b = listXlsx(), f = new File([b], listName(), {type:b.type});
-  try { if (navigator.canShare && navigator.canShare({files:[f]})) { await navigator.share({files:[f], title:proj.trim() || 'רשימת נקודות'}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  if (await saveFile(b, listName())) toast('שיתוף ישיר של אקסל לא זמין כאן, אז הקובץ נשמר. אפשר לשתף אותו מהקבצים');
+  try { if (navigator.canShare && navigator.canShare({files:[f]})) { await navigator.share({files:[f], title:proj.trim() || t('listTitle')}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  if (await saveFile(b, listName())) toast(t('xlsxFallback'));
 };
 function mergeTypes(arr){ if (!Array.isArray(arr)) return; const add = arr.filter(t => t && t.k && !TYPES[t.k]); if (add.length) { setTypes([...typeList(), ...add]); add.forEach(t => next[t.k] = next[t.k] || t.def); remember(); renderTypes(); } }
 function b2d(blob){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }); }
 function d2b(url){ const [h, b64] = url.split(','), mime = (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg', bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type:mime}); }
 $('bSaveWork').onclick = async () => {
-  if (!img) { toast('אין עדיין תמונה לשמור'); return; }
+  if (!img) { toast(t('noImgSave')); return; }
   const d = {tool:'סימון נקודות ניטור', kind:'work', version:3, project:proj.trim(), types:typeList(), next, active, size, imgName, marks, image:await b2d(imgBlob)};
-  saveFile(new Blob([JSON.stringify(d)], {type:'application/json'}), base() + '_עבודה.json');
+  saveFile(new Blob([JSON.stringify(d)], {type:'application/json'}), base() + '_' + t('fWork') + '.json');
 };
 $('bOpenWork').onclick = () => $('fWork').click();
-$('fWork').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; f.text().then(t => { const d = JSON.parse(t); if (d.kind === 'work') openWork(d); else loadJson(f); }).catch(() => toast('לא הצלחתי לקרוא את קובץ העבודה')); };
+$('fWork').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; f.text().then(txt => { const d = JSON.parse(txt); if (d.kind === 'work') openWork(d); else loadJson(f); }).catch(() => toast(t('workFail'))); };
 function openWork(d){
-  if (!d.image) { toast('בקובץ הזה אין תמונה'); return; }
+  if (!d.image) { toast(t('noImgInFile')); return; }
   mergeTypes(d.types); if (d.next) Object.assign(next, d.next); if (TYPES[d.active]) active = d.active;
   if (d.project) { proj = d.project; $('proj').value = proj; }
   remember(); list = null; selected = -1; $('sheet').hidden = true;
-  loadFile(d2b(d.image), {imgName:d.imgName, marks:(d.marks || []).map(m => ({...m, name:String(m.name)})), size:d.size, msg:`העבודה נפתחה: ${d.marks ? d.marks.length : 0} סימונים`});
+  loadFile(d2b(d.image), {imgName:d.imgName, marks:(d.marks || []).map(m => ({...m, name:String(m.name)})), size:d.size, msg:t('workOpenedN', {n:d.marks ? d.marks.length : 0})});
 }
 let armNew = 0;
 $('bNew').onclick = () => {
-  if (img && Date.now() - armNew > 3000) { armNew = Date.now(); $('bNew').textContent = 'לחצו שוב כדי לנקות את התמונה והסימונים'; setTimeout(() => $('bNew').textContent = 'התחל עבודה חדשה', 3000); return; }
-  img = null; imgBlob = null; marks = []; hist = []; list = null; selected = -1; $('bNew').textContent = 'התחל עבודה חדשה';
+  if (img && Date.now() - armNew > 3000) { armNew = Date.now(); $('bNew').textContent = t('newConfirm'); setTimeout(() => $('bNew').textContent = t('newWork'), 3000); return; }
+  img = null; imgBlob = null; marks = []; hist = []; list = null; selected = -1; $('bNew').textContent = t('newWork');
   $('empty').hidden = false; $('zoomBox').hidden = true; $('sheet').hidden = true; idbDel(); sync(); draw();
 };
 /* autosave in this browser (IndexedDB) */
 function idb(){ return new Promise((res, rej) => { try { const q = indexedDB.open('markTool', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }); }
 function idbDo(mode, fn){ return idb().then(db => new Promise((res, rej) => { const tx = db.transaction('s', mode), r = fn(tx.objectStore('s')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); })); }
 function idbDel(){ idbDo('readwrite', st => st.delete('work')).catch(() => {}); }
-let saveT = 0;
-function autosave(){ if (!img || !imgBlob) return; clearTimeout(saveT); saveT = setTimeout(() => { idbDo('readwrite', st => st.put({imgBlob, imgName, marks, size, at:Date.now()}, 'work')).catch(() => { $('autoNote').textContent = 'שמירה אוטומטית לא זמינה כאן. השתמשו ב"שמור עבודה לקובץ".'; }); }, 600); }
-idbDo('readonly', st => st.get('work')).then(w => { if (w && w.imgBlob && !img) loadFile(w.imgBlob, {imgName:w.imgName, marks:w.marks, size:w.size, msg:'העבודה האחרונה שוחזרה'}); }).catch(() => { $('autoNote').textContent = 'שמירה אוטומטית לא זמינה כאן. השתמשו ב"שמור עבודה לקובץ".'; });
-sync(); draw();
+let saveT = 0, autoOff = false;
+function autosave(){ if (!img || !imgBlob) return; clearTimeout(saveT); saveT = setTimeout(() => { idbDo('readwrite', st => st.put({imgBlob, imgName, marks, size, at:Date.now()}, 'work')).catch(() => { autoOff = true; $('autoNote').textContent = t('autoOff'); }); }, 600); }
+idbDo('readonly', st => st.get('work')).then(w => { if (w && w.imgBlob && !img) loadFile(w.imgBlob, {imgName:w.imgName, marks:w.marks, size:w.size, msg:t('restored')}); }).catch(() => { autoOff = true; $('autoNote').textContent = t('autoOff'); });
+applyLang();
 }
 </script>
 
 <div id="instBar" hidden style="position:fixed;left:10px;right:10px;top:calc(64px + env(safe-area-inset-top,0px));z-index:30;background:#16181c;color:#fff;border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3);font:15px/1.4 Rubik,Arial,sans-serif">
-  <div id="instTxt" style="flex:1">התקן את הכלי כאפליקציה, עם אייקון משלו ובלי שורת הדפדפן.</div>
-  <button id="instGo" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#d71f26;color:#fff;font:inherit;font-weight:700">התקן</button>
+  <div id="instTxt" style="flex:1"></div>
+  <button id="instGo" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#d71f26;color:#fff;font:inherit;font-weight:700"></button>
   <button id="instX" aria-label="סגור" style="height:40px;width:40px;border:0;border-radius:8px;background:#2f343b;color:#fff;font:inherit">✕</button>
 </div>
 <script>
@@ -689,9 +716,14 @@ sync(); draw();
   const bar = document.getElementById('instBar'), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   let off = false; try { off = localStorage.getItem('instOff') === '1'; } catch (e) {}
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const L = {he:['התקן את הכלי כאפליקציה, עם אייקון משלו ובלי שורת הדפדפן.', 'התקן', 'להתקנה כאפליקציה: ב-Safari לוחצים על כפתור השיתוף ואז "הוסף למסך הבית".'],
+             en:['Install the tool as an app, with its own icon and no browser bar.', 'Install', 'To install as an app: in Safari tap the Share button, then "Add to Home Screen".'],
+             es:['Instala la herramienta como app, con su propio icono y sin la barra del navegador.', 'Instalar', 'Para instalarla como app: en Safari toca el botón Compartir y luego "Agregar a inicio".']}[document.documentElement.lang] || null;
+  const Lx = L || ['', '', ''];
+  document.getElementById('instTxt').textContent = Lx[0]; document.getElementById('instGo').textContent = Lx[1];
   let ev = null;
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; if (!standalone && !off) bar.hidden = false; });
-  if (!standalone && !off && ios) { document.getElementById('instTxt').textContent = 'להתקנה כאפליקציה: ב-Safari לוחצים על כפתור השיתוף ואז "הוסף למסך הבית".'; document.getElementById('instGo').hidden = true; bar.hidden = false; }
+  if (!standalone && !off && ios) { document.getElementById('instTxt').textContent = Lx[2]; document.getElementById('instGo').hidden = true; bar.hidden = false; }
   document.getElementById('instGo').onclick = async () => { if (!ev) return; ev.prompt(); try { await ev.userChoice; } catch (e) {} ev = null; bar.hidden = true; };
   document.getElementById('instX').onclick = () => { bar.hidden = true; try { localStorage.setItem('instOff', '1'); } catch (e) {} };
   window.addEventListener('appinstalled', () => { bar.hidden = true; });
