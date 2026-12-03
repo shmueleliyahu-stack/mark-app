@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1c1f24"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="סימון ניטור">
+</head><body>
+<title>סימון נקודות ניטור</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work, field tool used on a phone on site
+   IDEA a surveyor's marked-up site photo: the photo is the whole screen, the kit sits in a dock under the thumb
+   PICTURE the live photo with red, blue and orange targets drawn on it
+   COLOUR graphite chrome so the photo leads; survey red, reference blue, cat's-eye orange as the working colours
+   TYPE Rubik 700 + Rubik
+   LAYOUT laptop and phone alike: slim top bar, photo fills the middle, dock with target type, next name and actions at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#121417);--panel:light-dark(#ffffff,#1c1f24);--ink:light-dark(#16181c,#eef0f3);--muted:light-dark(#5d636d,#9aa1ab);--line:light-dark(#d3d7dd,#2f343b);--stage:light-dark(#d9dce1,#0b0c0e);--soft:light-dark(#f4f5f7,#262a30);--red:#d71f26;--green:#1e9e3a;--yellow:#f5c400}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Rubik,"Segoe UI",Arial,sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+#app{height:100%;display:flex;flex-direction:column}
+#top{display:flex;align-items:center;gap:8px;padding:8px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));padding-top:calc(8px + env(safe-area-inset-top,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+#proj{flex:1;height:42px;border:1px solid transparent;border-radius:10px;padding:0 10px;background:var(--soft);font-size:17px;font-weight:700;letter-spacing:-.01em}
+#proj:focus{outline:2px solid var(--red);outline-offset:0}
+#proj::placeholder{color:var(--muted);font-weight:500}
+.ib{height:42px;min-width:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:14px}
+.ib:hover{background:var(--soft)}
+.ib:active{transform:translateY(1px)}
+.ib:disabled{opacity:.4;cursor:default}
+.ib svg{width:20px;height:20px;flex:none}
+.ib.main{background:var(--red);border-color:var(--red);color:#fff;font-weight:500}
+.ib.main:hover{background:#b9161c}
+#stage{flex:1;position:relative;background:var(--stage);overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+#cv.grab{cursor:move}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
+#empty .art{width:min(320px,70vw)}
+#empty p{margin:0;color:var(--muted);max-width:30em}
+#empty .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#empty .ib{height:50px;padding:0 18px;font-size:16px}
+#stage.over{outline:3px dashed var(--red);outline-offset:-10px}
+#zoomBox{position:absolute;top:10px;left:10px;display:flex;flex-direction:column;gap:6px}
+#zoomBox .ib{width:42px;padding:0;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+#ren{position:absolute;width:150px;height:40px;padding:0 8px;border:2px solid var(--red);border-radius:8px;background:var(--panel);font-weight:700;font-size:16px;direction:ltr;text-align:left}
+#dock{background:var(--panel);border-top:1px solid var(--line);padding:10px max(12px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));display:grid;gap:8px}
+#seg{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#seg button{flex:1 0 auto;min-width:92px;height:46px;border:1px solid var(--line);border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;font-size:14px;padding:0 6px}
+#seg button[aria-pressed=true]{background:var(--panel);border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c);font-weight:700}
+#seg svg{width:16px;height:16px;flex:none}
+#seg button.add{flex:0 0 46px;min-width:46px;font-size:22px;background:var(--panel);border-style:dashed}
+.trow{display:grid;grid-template-columns:40px minmax(0,1fr) 92px 40px;gap:6px;align-items:center}
+.trow input[type=color]{width:40px;height:40px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.trow input[type=text],.trow select,#sheet .fld{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--panel);font-size:15px;width:100%}
+.trow .x{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--panel);cursor:pointer}
+.trow .x:disabled{visibility:hidden}
+.addgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+.addgrid .ltr{direction:ltr;text-align:left}
+.note{font-size:13px;color:var(--muted)}
+#seg .n{font-size:12px;color:var(--muted);font-weight:400}
+#nextRow{display:flex;align-items:center;gap:8px}
+#nextRow label{font-size:14px;color:var(--muted);white-space:nowrap}
+#next{flex:1;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:18px;font-weight:700;direction:ltr;text-align:left}
+#next:focus,#ren:focus,textarea:focus{outline:2px solid var(--c,var(--red));outline-offset:1px}
+#acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#acts .ib{width:100%}
+#sheet{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;justify-content:flex-start;z-index:10}
+#sheet .in{width:min(360px,92vw);height:100%;overflow-y:auto;background:var(--panel);padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));display:grid;gap:14px;align-content:start}
+#sheet h2{font-size:18px;margin:0}
+#sheet h3{font-size:15px;margin:0 0 6px}
+#sheet section{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
+#sheet .hint{font-size:13px;color:var(--muted);margin:0}
+#sheet textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);direction:ltr;text-align:left;font-family:Consolas,monospace;font-size:15px}
+#sheet .row{display:flex;gap:6px;flex-wrap:wrap}
+#sheet .row .ib{flex:1}
+#sheet input[type=range]{width:100%;accent-color:var(--red)}
+#listStatus{font-size:13px;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:calc(190px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#16181c;color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center;z-index:20}
+@media(min-width:760px){#dock{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);align-items:center}#toast{bottom:90px}}
+@media(max-width:380px){#acts .t{display:none}#seg button{font-size:13px}}
+</style>
+
+<div id="app">
+  <header id="top">
+    <input id="proj" type="text" placeholder="שם הפרויקט" spellcheck="false" autocomplete="off" aria-label="שם הפרויקט">
+    <button class="ib" id="bCam" title="צלם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button class="ib" id="bOpen" title="בחר תמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg></button>
+    <button class="ib" id="bMenu" title="הגדרות ועוד"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv"></canvas>
+    <div id="empty">
+      <svg class="art" viewBox="0 0 320 170" aria-hidden="true">
+        <rect x="10" y="10" width="300" height="150" rx="10" fill="#9aa3ad"/>
+        <path d="M10 120 L90 70 L150 105 L220 55 L310 100 V150 a10 10 0 0 1-10 10 H20 a10 10 0 0 1-10-10z" fill="#6f7984"/>
+        <rect x="120" y="60" width="90" height="70" fill="#c9ced4"/><rect x="120" y="60" width="90" height="10" fill="#e4e7ea"/>
+        <line x1="150" y1="80" x2="104" y2="46" stroke="#fff" stroke-width="2"/><circle cx="150" cy="80" r="6" fill="#d71f26" stroke="#111" stroke-width="2"/>
+        <rect x="62" y="33" width="58" height="22" fill="#d71f26" stroke="#fff" stroke-width="2"/><text x="91" y="49" fill="#fff" font-size="13" font-weight="700" text-anchor="middle" font-family="Arial">B87-1</text>
+        <line x1="236" y1="122" x2="258" y2="140" stroke="#fff" stroke-width="2"/><path d="M236 114 l7 12 h-14z" fill="#1e9e3a" stroke="#111" stroke-width="1.6"/>
+        <rect x="244" y="132" width="56" height="22" fill="#1e9e3a" stroke="#fff" stroke-width="2"/><text x="272" y="148" fill="#fff" font-size="13" font-weight="700" text-anchor="middle" font-family="Arial">REF-1</text>
+        <line x1="196" y1="98" x2="240" y2="76" stroke="#fff" stroke-width="2"/><path d="M196 91 l7 7 -7 7 -7-7z" fill="#f5c400" stroke="#111" stroke-width="1.6"/>
+        <rect x="226" y="62" width="50" height="22" fill="#f5c400" stroke="#fff" stroke-width="2"/><text x="251" y="78" fill="#111" font-size="13" font-weight="700" text-anchor="middle" font-family="Arial">CE-1</text>
+      </svg>
+      <p>צלמו את האתר או בחרו תמונה קיימת, ואז לחצו על כל נקודה כדי לסמן אותה. במחשב אפשר גם לגרור תמונה לכאן או להדביק עם Ctrl+V.</p>
+      <div class="row">
+        <button class="ib main" id="bCam2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>צלם תמונה</button>
+        <button class="ib" id="bOpen2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg>בחר מהגלריה</button>
+      </div>
+    </div>
+    <div id="zoomBox" hidden>
+      <button class="ib" id="zIn" title="הגדל">+</button>
+      <button class="ib" id="zOut" title="הקטן">−</button>
+      <button class="ib" id="zFit" title="התאם למסך"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <input id="ren" type="text" spellcheck="false" autocomplete="off" hidden>
+    <div id="sheet" hidden>
+      <div class="in">
+        <div class="row" style="align-items:center"><h2 style="flex:1">הגדרות ועוד</h2><button class="ib" id="bClose" style="flex:none">סגור</button></div>
+        <section>
+          <h3>שמירת העבודה</h3>
+          <p class="hint" id="autoNote">העבודה נשמרת אוטומטית במכשיר הזה, ותחזור כשתפתחו את הכלי שוב.</p>
+          <div class="row"><button class="ib main" id="bSaveWork">שמור עבודה לקובץ</button><button class="ib" id="bOpenWork">פתח עבודה</button></div>
+          <button class="ib" id="bNew">התחל עבודה חדשה</button>
+          <p class="hint">קובץ עבודה כולל את התמונה, הסימונים, שם הפרויקט וסוגי החיישנים. אפשר להמשיך ממנו במחשב אחר או בטלפון.</p>
+        </section>
+        <section id="typesSec">
+          <h3>סוגי נקודות וחיישנים</h3>
+          <div id="typeRows" style="display:grid;gap:6px"></div>
+          <h3 style="margin-top:6px">הוספת סוג חדש</h3>
+          <div class="addgrid">
+            <input class="fld" id="nName" type="text" placeholder="שם, למשל מד הטיה">
+            <input class="fld ltr" id="nDef" type="text" placeholder="שם ראשון, TM-1" spellcheck="false">
+          </div>
+          <div class="trow" style="grid-template-columns:40px minmax(0,1fr) minmax(0,1fr)">
+            <input type="color" id="nColor" value="#7b3fe4" aria-label="צבע">
+            <select id="nShape" class="fld"><option value="circle">עיגול</option><option value="tri">משולש</option><option value="diamond">מעוין</option><option value="square" selected>ריבוע</option></select>
+            <button class="ib main" id="bAddType">הוסף סוג</button>
+          </div>
+        </section>
+        <section>
+          <h3>רשימה מוכנה ל<span id="listType">פריזמות</span></h3>
+          <textarea id="list" spellcheck="false" placeholder="B87-1&#10;B87-2&#10;B87a-1"></textarea>
+          <div class="row"><button class="ib" id="bUseList">השתמש ברשימה</button><button class="ib" id="bClearList">בטל רשימה</button></div>
+          <div id="listStatus"></div>
+          <p class="hint">שם בכל שורה, אפשר להדביק עמודה מאקסל. הרשימה חלה על הסוג שנבחר למטה. כל לחיצה לוקחת את השם הבא.</p>
+        </section>
+        <section>
+          <h3>גודל התוויות: <span id="sizeVal">20</span></h3>
+          <input type="range" id="size" min="8" max="160" value="20">
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="stamp" checked> שם הפרויקט ותאריך בפינת התמונה</label>
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="legend" checked> מקרא בתמונה כשיש יותר מסוג אחד</label>
+        </section>
+        <section>
+          <h3>מיקומים לשימוש חוזר</h3>
+          <div class="row"><button class="ib" id="bSaveJson">שמור מיקומים</button><button class="ib" id="bLoadJson">טען מיקומים</button></div>
+          <p class="hint">שומר קובץ קטן עם השמות והמיקומים. בפעם הבאה, עם תמונה מאותה זווית, טוענים אותו והסימון חוזר.</p>
+        </section>
+        <section>
+          <button class="ib" id="bClearAll">נקה את כל הסימונים</button>
+          <p class="hint">גרירה של תווית או נקודה מזיזה אותה. נגיעה כפולה על תווית משנה את השם. שתי אצבעות מגדילות ומזיזות את התמונה.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="dock">
+    <div id="seg"></div>
+    <div id="nextRow"><label for="next" id="nextLbl">שם הפריזמה הבאה</label><input id="next" type="text" spellcheck="false" autocomplete="off" autocapitalize="characters"></div>
+    <div id="acts">
+      <button class="ib" id="bUndo" title="בטל"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg><span class="t">בטל</span></button>
+      <button class="ib" id="bDel" title="מחק נבחר" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="t">מחק</span></button>
+      <button class="ib" id="bSave" title="שמור תמונה" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span class="t">שמור</span></button>
+      <button class="ib main" id="bShare" title="שתף" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="m8.2 10.8 7.6-3.6M8.2 13.2l7.6 3.6"/></svg><span class="t">שתף</span></button>
+    </div>
+  </footer>
+</div>
+<input type="file" id="fCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fImg" accept="image/*" hidden>
+<input type="file" id="fJson" accept=".json,application/json" hidden>
+<input type="file" id="fWork" accept=".json,application/json" hidden>
+<div id="toast"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BUILTIN = [
+  {k:'prism', name:'פריזמה', next:'שם הפריזמה הבאה', color:'#d71f26', def:'B87-1', shape:'circle'},
+  {k:'ref',   name:'רפרנס', next:'שם הרפרנס הבא', color:'#1e9e3a', def:'REF-1', shape:'tri'},
+  {k:'ce',    name:'עין חתול', next:'שם עין החתול הבאה', color:'#f5c400', def:'CE-1', shape:'diamond'}
+];
+let TYPES = {}, KEYS = [];
+function setTypes(arr){ TYPES = {}; KEYS = []; arr.forEach(t => { if (t && t.k && !TYPES[t.k]) { TYPES[t.k] = t; KEYS.push(t.k); } }); }
+function typeList(){ return KEYS.map(k => TYPES[k]); }
+function T(k){ return TYPES[k] || {k, name:k, color:'#888888', shape:'circle', def:'X-1'}; }
+function nextLbl(t){ return t.next || `השם הבא ל${t.name}`; }
+function ink(c){ const h = c.replace('#', ''), n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16); const L = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255; return L > .62 ? '#111111' : '#ffffff'; }
+setTypes(BUILTIN.map(t => ({...t})));
+const cv = $('cv'), ctx = cv.getContext('2d'), stage = $('stage');
+let img = null, imgName = '';
+let marks = [];                 // {t, name, px, py, lx, ly}
+let next = {}; KEYS.forEach(k => next[k] = TYPES[k].def);
+let imgBlob = null;
+let active = 'prism';
+let size = 20, selected = -1, hist = [];
+let list = null;                // {t, names, idx}
+let view = {s:1, ox:0, oy:0};
+let hover = null, dl = null, proj = '';
+
+try { const st = JSON.parse(localStorage.getItem('markTool') || '{}'); if (Array.isArray(st.types) && st.types.length) setTypes(st.types); if (st.next) Object.assign(next, st.next); KEYS.forEach(k => { if (!next[k]) next[k] = TYPES[k].def; }); if (TYPES[st.active]) active = st.active; if (st.proj) proj = st.proj; } catch (e) {}
+function remember(){ try { localStorage.setItem('markTool', JSON.stringify({next, active, proj, types:typeList()})); } catch (e) {} }
+try { window.claude?.use?.('downloads').then(d => { dl = d; }).catch(() => {}); } catch (e) {}
+
+function toast(m){ const t = $('toast'); t.textContent = m; t.style.opacity = 1; clearTimeout(t.h); t.h = setTimeout(() => t.style.opacity = 0, 2200); }
+function state(){ return JSON.stringify({marks, size, next, list}); }
+function snap(){ hist.push(state()); if (hist.length > 200) hist.shift(); }
+function undo(){
+  if (!hist.length) { toast('אין מה לבטל'); return; }
+  const s = JSON.parse(hist.pop());
+  marks = s.marks; size = s.size; next = s.next; list = s.list; selected = -1;
+  sync(); draw();
+}
+function bump(n){ const m = n.match(/^(.*?)(\d+)(\D*)$/); if (!m) return n; return m[1] + String(+m[2] + 1).padStart(m[2].length, '0') + m[3]; }
+function curName(){ if (list && list.t === active) return list.names[list.idx] ?? null; return next[active].trim(); }
+
+/* ---------- drawing ---------- */
+function font(g){ g.font = `bold ${size}px Arial, "Segoe UI", sans-serif`; }
+function box(m){ font(ctx); const w = ctx.measureText(m.name).width + size * .9, h = size * 1.45; return {x:m.lx - w/2, y:m.ly - h/2, w, h}; }
+function R(){ return Math.max(4, size * .42); }
+function edge(b, px, py){
+  if (px < b.x) return {x:b.x, y:b.y + b.h/2};
+  if (px > b.x + b.w) return {x:b.x + b.w, y:b.y + b.h/2};
+  return {x:px, y: py < b.y ? b.y : py > b.y + b.h ? b.y + b.h : b.y + b.h/2};
+}
+function shape(g, t, x, y, r){
+  g.beginPath();
+  if (T(t).shape === 'circle') g.arc(x, y, r, 0, Math.PI * 2);
+  else if (T(t).shape === 'tri') { g.moveTo(x, y - r*1.3); g.lineTo(x + r*1.2, y + r*.8); g.lineTo(x - r*1.2, y + r*.8); g.closePath(); }
+  else if (T(t).shape === 'square') g.rect(x - r, y - r, r * 2, r * 2);
+  else { g.moveTo(x, y - r*1.3); g.lineTo(x + r*1.3, y); g.lineTo(x, y + r*1.3); g.lineTo(x - r*1.3, y); g.closePath(); }
+}
+function drawMarks(g, exp){
+  const r = R(), lw = Math.max(1, size * .08);
+  marks.forEach((m, i) => {
+    const c = T(m.t).color, b = box(m), e = edge(b, m.px, m.py);
+    if (Math.hypot(e.x - m.px, e.y - m.py) > r) {
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(0,0,0,.75)'; g.lineWidth = lw * 3.2; g.beginPath(); g.moveTo(m.px, m.py); g.lineTo(e.x, e.y); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = lw * 1.6; g.beginPath(); g.moveTo(m.px, m.py); g.lineTo(e.x, e.y); g.stroke();
+    }
+    shape(g, m.t, m.px, m.py, r); g.fillStyle = c; g.fill(); g.lineJoin = 'round'; g.lineWidth = Math.max(1.5, r * .32); g.strokeStyle = '#1a1a1a'; g.stroke();
+    g.beginPath(); g.arc(m.px - r*.3, m.py - r*.3, r*.26, 0, Math.PI*2); g.fillStyle = 'rgba(255,255,255,.55)'; g.fill();
+    g.fillStyle = c; g.fillRect(b.x, b.y, b.w, b.h);
+    g.lineWidth = Math.max(1.5, size * .1); g.strokeStyle = '#fff'; g.strokeRect(b.x, b.y, b.w, b.h);
+    font(g); g.fillStyle = ink(c); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.name, m.lx, m.ly + size * .04);
+    if (!exp && i === selected) {
+      const p = size * .28; g.setLineDash([size * .3, size * .2]); g.lineWidth = Math.max(2, size * .12); g.strokeStyle = '#00b7ff';
+      g.strokeRect(b.x - p, b.y - p, b.w + 2*p, b.h + 2*p); g.beginPath(); g.arc(m.px, m.py, r * 2, 0, Math.PI*2); g.stroke(); g.setLineDash([]);
+    }
+  });
+}
+function drawLegend(g, W, H){
+  const used = KEYS.filter(k => marks.some(m => m.t === k));
+  if (!$('legend').checked || used.length < 2) return;
+  const fs = size * .85, r = R() * .9, pad = fs * .7, rowH = fs * 1.6;
+  g.font = `bold ${fs}px Arial, "Segoe UI", sans-serif`;
+  const tw = Math.max(...used.map(k => g.measureText(T(k).name).width));
+  const w = tw + r * 2.6 + pad * 3, h = used.length * rowH + pad * 1.2, x = W - w - fs, y = H - h - fs;
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(x, y, w, h); g.lineWidth = Math.max(1, size * .06); g.strokeStyle = '#1a1a1a'; g.strokeRect(x, y, w, h);
+  used.forEach((k, i) => {
+    const cy = y + pad * .6 + rowH * (i + .5);
+    shape(g, k, x + w - pad - r * 1.3, cy, r); g.fillStyle = T(k).color; g.fill(); g.lineWidth = Math.max(1, r * .3); g.strokeStyle = '#1a1a1a'; g.stroke();
+    g.fillStyle = '#16181c'; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(T(k).name, x + w - pad * 2 - r * 2.6, cy);
+  });
+}
+function drawStamp(g, W){
+  if (!$('stamp').checked || !proj.trim()) return;
+  const d = new Date(), p = x => String(x).padStart(2, '0'), date = `${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}`;
+  const fs = size, pad = fs * .6, x0 = fs * .8, y0 = fs * .8;
+  g.font = `bold ${fs}px Arial, "Segoe UI", sans-serif`; const w1 = g.measureText(proj.trim()).width;
+  g.font = `${fs * .75}px Arial, "Segoe UI", sans-serif`; const w2 = g.measureText(date).width;
+  const w = Math.max(w1, w2) + pad * 2, h = fs * 1.3 + fs * .95 + pad * 1.4;
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(W - x0 - w, y0, w, h);
+  g.fillStyle = '#d71f26'; g.fillRect(W - x0 - fs * .22, y0, fs * .22, h);
+  g.lineWidth = Math.max(1, size * .06); g.strokeStyle = '#1a1a1a'; g.strokeRect(W - x0 - w, y0, w, h);
+  g.textAlign = 'right'; g.textBaseline = 'top'; g.direction = 'rtl';
+  g.fillStyle = '#16181c'; g.font = `bold ${fs}px Arial, "Segoe UI", sans-serif`; g.fillText(proj.trim(), W - x0 - pad, y0 + pad * .7);
+  g.fillStyle = '#5d636d'; g.font = `${fs * .75}px Arial, "Segoe UI", sans-serif`; g.fillText(date, W - x0 - pad, y0 + pad * .7 + fs * 1.3);
+  g.direction = 'inherit';
+}
+function draw(){
+  const dpr = window.devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!img) return;
+  ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.ox, dpr * view.oy);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0);
+  drawMarks(ctx, false);
+  drawLegend(ctx, img.naturalWidth, img.naturalHeight); drawStamp(ctx, img.naturalWidth);
+  const n = curName();
+  if (hover && n) {
+    const r = R(); ctx.globalAlpha = .6; shape(ctx, active, hover.x, hover.y, r); ctx.fillStyle = T(active).color; ctx.fill();
+    ctx.font = `bold ${size * .8}px Arial`; ctx.fillStyle = '#111'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(n, hover.x + r * 1.9, hover.y); ctx.globalAlpha = 1;
+  }
+}
+const ro = new ResizeObserver(() => { if (img && !userZoomed) fit(); else draw(); placeRen(); }); ro.observe(stage);
+
+/* ---------- view ---------- */
+let userZoomed = false;
+function fit(){
+  if (!img) return; const W = stage.clientWidth, H = stage.clientHeight;
+  view.s = Math.min(W / img.naturalWidth, H / img.naturalHeight); view.ox = (W - img.naturalWidth * view.s) / 2; view.oy = (H - img.naturalHeight * view.s) / 2;
+  userZoomed = false; draw(); placeRen();
+}
+function zoomAt(f, sx, sy){
+  const min = Math.min(stage.clientWidth / img.naturalWidth, stage.clientHeight / img.naturalHeight) * .5;
+  const s = Math.min(8, Math.max(min, view.s * f)); const ix = (sx - view.ox) / view.s, iy = (sy - view.oy) / view.s;
+  view.s = s; view.ox = sx - ix * s; view.oy = sy - iy * s; userZoomed = true; draw(); placeRen();
+}
+$('zIn').onclick = () => zoomAt(1.4, stage.clientWidth/2, stage.clientHeight/2);
+$('zOut').onclick = () => zoomAt(1/1.4, stage.clientWidth/2, stage.clientHeight/2);
+$('zFit').onclick = fit;
+cv.addEventListener('wheel', e => { if (!img) return; e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+
+/* ---------- image loading ---------- */
+function loadFile(f, restore){
+  if (!f) return;
+  if (!restore && !/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(f.name || '')) { toast('זה לא קובץ תמונה'); return; }
+  const im = new Image();
+  im.onload = () => {
+    if (restore) { img = im; imgBlob = f; imgName = restore.imgName || 'סימון'; marks = restore.marks || []; size = restore.size || 20; hist = []; }
+    else {
+      if (img && marks.length) snap();
+      img = im; imgBlob = f; marks = []; selected = -1; const base = (f.name || '').replace(/\.[^.]+$/, '');
+      const d = new Date(), p = x => String(x).padStart(2, '0');
+      imgName = (!base || /^(image|img|photo|תמונה_מודבקת)/i.test(base)) ? `סימון_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}` : base + '_סימון';
+      size = Math.max(10, Math.round(im.naturalWidth / 75));
+    }
+    $('size').value = size; $('empty').hidden = true; $('zoomBox').hidden = false; fit(); sync();
+    toast(restore ? (restore.msg || 'העבודה נפתחה') : 'התמונה נטענה. לחצו על הנקודה הראשונה');
+  };
+  im.onerror = () => toast('הדפדפן לא הצליח לפתוח את התמונה. נסו JPG או PNG');
+  im.src = URL.createObjectURL(f);
+}
+['bCam','bCam2'].forEach(id => $(id).onclick = () => $('fCam').click());
+['bOpen','bOpen2'].forEach(id => $(id).onclick = () => $('fImg').click());
+['fCam','fImg'].forEach(id => $(id).onchange = e => { loadFile(e.target.files[0]); e.target.value = ''; });
+stage.addEventListener('dragover', e => { e.preventDefault(); stage.classList.add('over'); });
+stage.addEventListener('dragleave', () => stage.classList.remove('over'));
+stage.addEventListener('drop', e => {
+  e.preventDefault(); stage.classList.remove('over'); const fs = [...e.dataTransfer.files];
+  const im = fs.find(f => /^image\//.test(f.type)), js = fs.find(f => /\.json$/i.test(f.name));
+  if (im) loadFile(im); if (js) loadJson(js);
+});
+document.addEventListener('paste', e => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '')) return;
+  const it = [...(e.clipboardData?.items || [])].find(x => /^image\//.test(x.type));
+  if (it) loadFile(it.getAsFile());
+});
+
+/* ---------- pointers: tap to add, drag marks, pan and pinch ---------- */
+const pts = new Map(); let g = null, lastTap = {i:-1, t:0};
+function toImg(x, y){ return {x:(x - view.ox) / view.s, y:(y - view.oy) / view.s}; }
+function local(e){ const r = cv.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; }
+function hit(p, touch){
+  const tol = Math.max(R() * 1.6, (touch ? 24 : 12) / view.s), pad = (touch ? 8 : 2) / view.s;
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const b = box(marks[i]);
+    if (p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad) return {i, part:'label'};
+    if (Math.hypot(p.x - marks[i].px, p.y - marks[i].py) <= tol) return {i, part:'dot'};
+  }
+  return null;
+}
+cv.addEventListener('pointerdown', e => {
+  if (!img) return; closeRen(true); cv.setPointerCapture(e.pointerId);
+  const s = local(e); pts.set(e.pointerId, s);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    g = {type:'pinch', d0:Math.hypot(a.x - b.x, a.y - b.y), m0:{x:(a.x + b.x)/2, y:(a.y + b.y)/2}, s0:view.s, ox0:view.ox, oy0:view.oy, prev:g};
+    return;
+  }
+  if (pts.size > 2) return;
+  const p = toImg(s.x, s.y), h = hit(p, e.pointerType !== 'mouse');
+  if (h) {
+    selected = h.i; const m = marks[h.i], lbl = h.part === 'label';
+    g = {type:'drag', i:h.i, lbl, dx:p.x - (lbl ? m.lx : m.px), dy:p.y - (lbl ? m.ly : m.py), s, moved:false, snap:state()};
+    sync(); draw();
+  } else g = {type:'tap', s, p, ox0:view.ox, oy0:view.oy, moved:false, shift:e.shiftKey};
+});
+cv.addEventListener('pointermove', e => {
+  if (!img) return; const s = local(e);
+  if (!pts.has(e.pointerId)) {
+    if (e.pointerType === 'mouse') { const p = toImg(s.x, s.y), h = hit(p, false); hover = h ? null : p; cv.classList.toggle('grab', !!h); draw(); }
+    return;
+  }
+  pts.set(e.pointerId, s);
+  if (!g) return;
+  if (g.type === 'pinch' && pts.size >= 2) {
+    const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = {x:(a.x + b.x)/2, y:(a.y + b.y)/2};
+    const ns = Math.min(8, Math.max(.02, g.s0 * d / g.d0)), ix = (g.m0.x - g.ox0) / g.s0, iy = (g.m0.y - g.oy0) / g.s0;
+    view.s = ns; view.ox = m.x - ix * ns; view.oy = m.y - iy * ns; userZoomed = true; draw(); placeRen(); return;
+  }
+  const moved = Math.hypot(s.x - g.s.x, s.y - g.s.y);
+  if (g.type === 'drag') {
+    if (!g.moved && moved < 5) return; g.moved = true;
+    const p = toImg(s.x, s.y), m = marks[g.i];
+    if (g.lbl) { m.lx = p.x - g.dx; m.ly = p.y - g.dy; } else { m.px = p.x - g.dx; m.py = p.y - g.dy; }
+    draw();
+  } else if (g.type === 'tap' || g.type === 'pan') {
+    if (g.type === 'tap' && moved < 9) return; g.type = 'pan';
+    view.ox = g.ox0 + s.x - g.s.x; view.oy = g.oy0 + s.y - g.s.y; userZoomed = true; hover = null; draw(); placeRen();
+  }
+});
+function endPointer(e, cancel){
+  if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId);
+  if (!g) return;
+  if (g.type === 'pinch') { if (pts.size === 0) g = null; else g = {type:'done'}; return; }
+  if (pts.size) return;
+  if (!cancel) {
+    if (g.type === 'tap') addMark(g.p, g.shift);
+    else if (g.type === 'drag') {
+      if (g.moved) { hist.push(g.snap); autosave(); }
+      else { const now = Date.now(); if (lastTap.i === g.i && now - lastTap.t < 450) { openRen(g.i); lastTap = {i:-1, t:0}; } else lastTap = {i:g.i, t:now}; }
+    }
+  }
+  g = null;
+}
+cv.addEventListener('pointerup', e => endPointer(e, false));
+cv.addEventListener('pointercancel', e => endPointer(e, true));
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !pts.size) { hover = null; draw(); } });
+
+function addMark(p, keep){
+  if (p.x < 0 || p.y < 0 || p.x > img.naturalWidth || p.y > img.naturalHeight) return;
+  const name = curName();
+  if (!name) { toast(list && list.t === active ? 'הרשימה הסתיימה' : 'הקלידו שם בשדה למטה'); return; }
+  snap();
+  const m = {t:active, name, px:p.x, py:p.y, lx:p.x + size * 2.6, ly:p.y - size * 2.2};
+  marks.push(m); const b = box(m);
+  if (b.x + b.w > img.naturalWidth) m.lx = p.x - size * 2.6;
+  if (b.y < 0) m.ly = p.y + size * 2.2;
+  selected = marks.length - 1;
+  if (!keep) { if (list && list.t === active) list.idx++; else next[active] = bump(name); }
+  remember(); sync(); draw();
+}
+
+/* ---------- rename ---------- */
+let editing = -1;
+function placeRen(){
+  if (editing < 0) return; const b = box(marks[editing]), r = $('ren');
+  const x = Math.min(Math.max(4, view.ox + b.x * view.s), stage.clientWidth - 154), y = Math.min(view.oy + (b.y + b.h) * view.s + 6, stage.clientHeight - 46);
+  r.style.left = x + 'px'; r.style.top = Math.max(4, y) + 'px';
+}
+function openRen(i){ editing = i; const r = $('ren'); r.value = marks[i].name; r.hidden = false; placeRen(); r.focus(); r.select(); }
+function closeRen(commit){
+  if (editing < 0) return; const v = $('ren').value.trim();
+  if (commit && v && v !== marks[editing].name) { snap(); marks[editing].name = v; }
+  editing = -1; $('ren').hidden = true; draw();
+}
+$('ren').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') closeRen(true); if (e.key === 'Escape') closeRen(false); });
+$('ren').addEventListener('blur', () => closeRen(true));
+cv.addEventListener('dblclick', e => { const s = local(e), h = hit(toImg(s.x, s.y), false); if (h) openRen(h.i); });
+
+/* ---------- dock ---------- */
+function sw(k){ const c = esc(T(k).color), sh = T(k).shape;
+  const d = sh === 'circle' ? '<circle cx="8" cy="8" r="6"/>' : sh === 'tri' ? '<path d="M8 1.5 14.5 13.5H1.5z"/>' : sh === 'square' ? '<rect x="2" y="2" width="12" height="12"/>' : '<path d="M8 1 15 8 8 15 1 8z"/>';
+  return `<svg viewBox="0 0 16 16" fill="${c}" stroke="#1a1a1a" stroke-width="1.4" stroke-linejoin="round">${d}</svg>`; }
+function renderTypes(){
+  if (!TYPES[active]) active = KEYS[0];
+  $('seg').innerHTML = KEYS.map(k => `<button type="button" data-k="${esc(k)}" style="--c:${esc(T(k).color)}">${sw(k)}<span>${esc(T(k).name)}</span><span class="n" id="n_${esc(k)}"></span></button>`).join('') + '<button type="button" class="add" data-add="1" title="הוסף סוג חיישן">+</button>';
+  $('typeRows').innerHTML = KEYS.map(k => { const t = T(k); return `<div class="trow" data-k="${esc(k)}">
+    <input type="color" value="${esc(t.color)}" data-f="color" aria-label="צבע">
+    <input type="text" value="${esc(t.name)}" data-f="name" aria-label="שם הסוג">
+    <select data-f="shape">${[['circle','עיגול'],['tri','משולש'],['diamond','מעוין'],['square','ריבוע']].map(([v, l]) => `<option value="${v}"${t.shape === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="x" data-del="1" title="מחק סוג"${t.custom ? '' : ' disabled'}>✕</button></div>`; }).join('');
+}
+$('seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.add) { $('sheet').hidden = false; sync(); $('typesSec').scrollIntoView({block:'start'}); setTimeout(() => $('nName').focus(), 50); return; }
+  active = b.dataset.k; remember(); sync(); draw();
+});
+$('typeRows').addEventListener('input', e => {
+  const row = e.target.closest('.trow'), f = e.target.dataset.f; if (!row || !f) return;
+  const t = TYPES[row.dataset.k]; if (f === 'name') { if (!e.target.value.trim()) return; t.name = e.target.value.trim(); delete t.next; } else t[f] = e.target.value;
+  remember(); refreshSeg(); sync(); draw();
+});
+$('typeRows').addEventListener('click', e => {
+  const b = e.target.closest('[data-del]'); if (!b) return; const k = b.closest('.trow').dataset.k;
+  if (marks.some(m => m.t === k)) { toast('יש סימונים מהסוג הזה. מחקו אותם קודם'); return; }
+  setTypes(typeList().filter(t => t.k !== k)); remember(); renderTypes(); sync(); draw();
+});
+function refreshSeg(){ const keep = $('typeRows').contains(document.activeElement); KEYS.forEach(k => { const b = $('seg').querySelector(`[data-k="${CSS.escape(k)}"]`); if (b) { b.style.setProperty('--c', T(k).color); b.querySelector('svg').outerHTML = sw(k); b.children[1].textContent = T(k).name; } }); if (!keep) renderTypes(); }
+$('bAddType').onclick = () => {
+  const name = $('nName').value.trim(); if (!name) { toast('תנו שם לסוג החדש'); $('nName').focus(); return; }
+  const k = 'c' + Date.now().toString(36), def = $('nDef').value.trim() || 'S-1';
+  setTypes([...typeList(), {k, name, color:$('nColor').value, shape:$('nShape').value, def, custom:true}]);
+  next[k] = def; active = k; $('nName').value = ''; $('nDef').value = '';
+  remember(); renderTypes(); sync(); draw(); $('sheet').hidden = true; toast(`נוסף הסוג "${name}". לחצו על התמונה כדי לסמן`);
+};
+renderTypes();
+$('next').addEventListener('input', e => { if (list && list.t === active) return; next[active] = e.target.value; remember(); draw(); });
+function sync(){
+  const Ty = T(active), onList = list && list.t === active;
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === active));
+  try { const ab = $('seg').querySelector('[aria-pressed=true]'); if (ab) $('seg').scrollLeft += (ab.getBoundingClientRect().left < $('seg').getBoundingClientRect().left || ab.getBoundingClientRect().right > $('seg').getBoundingClientRect().right) ? ab.getBoundingClientRect().left - $('seg').getBoundingClientRect().left - 4 : 0; } catch (e) {}
+  KEYS.forEach(k => { const n = marks.filter(m => m.t === k).length; $('n_' + k).textContent = n ? `(${n})` : ''; });
+  $('nextLbl').textContent = nextLbl(Ty); $('dock').style.setProperty('--c', Ty.color);
+  const ni = $('next'); ni.readOnly = !!onList;
+  if (onList) ni.value = list.names[list.idx] ?? '— הרשימה הסתיימה —'; else if (document.activeElement !== ni) ni.value = next[active];
+  $('listType').textContent = Ty.name;
+  $('listStatus').textContent = list ? `רשימת ${T(list.t).name} פעילה: ${Math.min(list.idx + 1, list.names.length)} מתוך ${list.names.length}${list.idx >= list.names.length ? ' (הסתיימה)' : ''}` : '';
+  $('bDel').disabled = selected < 0; $('bSave').disabled = $('bShare').disabled = !img;
+  $('sizeVal').textContent = size;
+  autosave();
+}
+$('bUndo').onclick = undo;
+function delSel(){ if (selected < 0) return; snap(); marks.splice(selected, 1); selected = -1; sync(); draw(); }
+$('bDel').onclick = delSel;
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
+  if (typing) return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected >= 0) { e.preventDefault(); delSel(); }
+  if (e.key === 'Escape') { selected = -1; $('sheet').hidden = true; sync(); draw(); }
+  if (e.key === 'Tab' && list && list.t === active) { e.preventDefault(); if (list.idx < list.names.length) list.idx++; sync(); draw(); }
+});
+
+/* ---------- sheet ---------- */
+$('bMenu').onclick = () => { $('sheet').hidden = false; sync(); };
+$('bClose').onclick = () => $('sheet').hidden = true;
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
+$('bUseList').onclick = () => {
+  const names = $('list').value.split(/\r?\n|\t/).map(s => s.trim()).filter(Boolean);
+  if (!names.length) { toast('הרשימה ריקה'); return; }
+  const used = new Set(marks.map(m => m.name)); let idx = 0; while (idx < names.length && used.has(names[idx])) idx++;
+  list = {t:active, names, idx}; sync(); draw(); $('sheet').hidden = true; toast(`רשימה של ${names.length} שמות ל${T(active).name} פעילה`);
+};
+$('bClearList').onclick = () => { list = null; sync(); draw(); };
+$('size').addEventListener('pointerdown', snap);
+$('size').addEventListener('input', e => { size = +e.target.value; sync(); draw(); });
+$('legend').addEventListener('change', draw);
+$('stamp').addEventListener('change', draw);
+$('proj').value = proj;
+$('proj').addEventListener('input', e => { proj = e.target.value; remember(); draw(); });
+$('proj').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') e.target.blur(); });
+function base(){ const pr = proj.trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pr ? pr + '_' : '') + imgName; }
+$('bClearAll').onclick = () => { if (!marks.length) return; snap(); marks = []; selected = -1; if (list) list.idx = 0; sync(); draw(); $('sheet').hidden = true; toast('כל הסימונים נמחקו. "בטל" מחזיר אותם'); };
+
+/* ---------- save and share ---------- */
+function render(type, q){
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); drawMarks(x, true); drawLegend(x, c.width, c.height); drawStamp(x, c.width);
+  return new Promise(r => c.toBlob(r, type, q));
+}
+async function saveFile(blob, name){
+  if (dl) {
+    try { const r = await dl.save({filename:name, data:blob}); if (r.status === 'saved') toast('הקובץ נשמר'); return true; }
+    catch (e) {
+      if (e && e.code === 'declined') return false;
+      if (e && e.code === 'host_unavailable') { toast('האפליקציה כאן לא שומרת קבצים. פתחו את הדף בדפדפן'); return false; }
+    }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('הקובץ נשמר בתיקיית ההורדות'); return true;
+}
+$('bSave').onclick = async () => { if (!img) return; selected = -1; draw(); const b = await render('image/png'); saveFile(b, base() + '.png'); };
+$('bShare').onclick = async () => {
+  if (!img) return; selected = -1; draw();
+  const b = await render('image/jpeg', .92), name = base() + '.jpg', file = new File([b], name, {type:'image/jpeg'});
+  try {
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title:proj.trim() || imgName}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  if (await saveFile(b, name)) toast('שיתוף ישיר לא זמין כאן, אז התמונה נשמרה. אפשר לשתף אותה מהגלריה');
+};
+$('bSaveJson').onclick = () => {
+  if (!img || !marks.length) { toast('אין סימונים לשמור'); return; }
+  const d = {tool:'סימון נקודות ניטור', version:3, project:proj.trim(), types:typeList(), image:imgName, width:img.naturalWidth, height:img.naturalHeight, size, marks};
+  saveFile(new Blob([JSON.stringify(d, null, 1)], {type:'application/json'}), base() + '_מיקומים.json');
+};
+$('bLoadJson').onclick = () => $('fJson').click();
+$('fJson').onchange = e => { loadJson(e.target.files[0]); e.target.value = ''; };
+function loadJson(f){
+  if (!f) return;
+  f.text().then(t => {
+    const d = JSON.parse(t); if (d.kind === 'work') { openWork(d); return; } mergeTypes(d.types); if (d.project && !proj.trim()) { proj = d.project; $('proj').value = proj; remember(); } if (!img) { toast('קודם פתחו תמונה, ואז טענו מיקומים'); return; }
+    const sx = d.width ? img.naturalWidth / d.width : 1, sy = d.height ? img.naturalHeight / d.height : 1;
+    snap();
+    marks = (d.marks || []).map(m => ({t:TYPES[m.t] ? m.t : 'prism', name:String(m.name), px:m.px*sx, py:m.py*sy, lx:m.lx*sx, ly:m.ly*sy}));
+    size = Math.round((d.size || size) * sx); $('size').value = size; selected = -1;
+    $('sheet').hidden = true; sync(); draw(); toast(`נטענו ${marks.length} סימונים`);
+  }).catch(() => toast('לא הצלחתי לקרוא את קובץ המיקומים'));
+}
+function mergeTypes(arr){ if (!Array.isArray(arr)) return; const add = arr.filter(t => t && t.k && !TYPES[t.k]); if (add.length) { setTypes([...typeList(), ...add]); add.forEach(t => next[t.k] = next[t.k] || t.def); remember(); renderTypes(); } }
+function b2d(blob){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }); }
+function d2b(url){ const [h, b64] = url.split(','), mime = (h.match(/data:([^;]+)/) || [])[1] || 'image/jpeg', bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type:mime}); }
+$('bSaveWork').onclick = async () => {
+  if (!img) { toast('אין עדיין תמונה לשמור'); return; }
+  const d = {tool:'סימון נקודות ניטור', kind:'work', version:3, project:proj.trim(), types:typeList(), next, active, size, imgName, marks, image:await b2d(imgBlob)};
+  saveFile(new Blob([JSON.stringify(d)], {type:'application/json'}), base() + '_עבודה.json');
+};
+$('bOpenWork').onclick = () => $('fWork').click();
+$('fWork').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; f.text().then(t => { const d = JSON.parse(t); if (d.kind === 'work') openWork(d); else loadJson(f); }).catch(() => toast('לא הצלחתי לקרוא את קובץ העבודה')); };
+function openWork(d){
+  if (!d.image) { toast('בקובץ הזה אין תמונה'); return; }
+  mergeTypes(d.types); if (d.next) Object.assign(next, d.next); if (TYPES[d.active]) active = d.active;
+  if (d.project) { proj = d.project; $('proj').value = proj; }
+  remember(); list = null; selected = -1; $('sheet').hidden = true;
+  loadFile(d2b(d.image), {imgName:d.imgName, marks:(d.marks || []).map(m => ({...m, name:String(m.name)})), size:d.size, msg:`העבודה נפתחה: ${d.marks ? d.marks.length : 0} סימונים`});
+}
+let armNew = 0;
+$('bNew').onclick = () => {
+  if (img && Date.now() - armNew > 3000) { armNew = Date.now(); $('bNew').textContent = 'לחצו שוב כדי לנקות את התמונה והסימונים'; setTimeout(() => $('bNew').textContent = 'התחל עבודה חדשה', 3000); return; }
+  img = null; imgBlob = null; marks = []; hist = []; list = null; selected = -1; $('bNew').textContent = 'התחל עבודה חדשה';
+  $('empty').hidden = false; $('zoomBox').hidden = true; $('sheet').hidden = true; idbDel(); sync(); draw();
+};
+/* autosave in this browser (IndexedDB) */
+function idb(){ return new Promise((res, rej) => { try { const q = indexedDB.open('markTool', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); } catch (e) { rej(e); } }); }
+function idbDo(mode, fn){ return idb().then(db => new Promise((res, rej) => { const tx = db.transaction('s', mode), r = fn(tx.objectStore('s')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); })); }
+function idbDel(){ idbDo('readwrite', st => st.delete('work')).catch(() => {}); }
+let saveT = 0;
+function autosave(){ if (!img || !imgBlob) return; clearTimeout(saveT); saveT = setTimeout(() => { idbDo('readwrite', st => st.put({imgBlob, imgName, marks, size, at:Date.now()}, 'work')).catch(() => { $('autoNote').textContent = 'שמירה אוטומטית לא זמינה כאן. השתמשו ב"שמור עבודה לקובץ".'; }); }, 600); }
+idbDo('readonly', st => st.get('work')).then(w => { if (w && w.imgBlob && !img) loadFile(w.imgBlob, {imgName:w.imgName, marks:w.marks, size:w.size, msg:'העבודה האחרונה שוחזרה'}); }).catch(() => { $('autoNote').textContent = 'שמירה אוטומטית לא זמינה כאן. השתמשו ב"שמור עבודה לקובץ".'; });
+sync(); draw();
+}
+</script>
+
+<script>if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});</script>
+</body></html>
