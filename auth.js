@@ -1,0 +1,143 @@
+// Sign-in gate: Google sign-in, owner approves each user and gives a role (manager / surveyor / technician).
+// Roles are stored now; they all get the same permissions for the time being. window.APP_ROLE holds the current role.
+const cfg = window.FB_CONFIG;
+const V = '10.12.2', G = `https://www.gstatic.com/firebasejs/${V}/`;
+const lang = (() => { try { return JSON.parse(localStorage.getItem('markTool') || '{}').lang || document.documentElement.lang || 'he'; } catch (e) { return 'he'; } })();
+const TX = {
+  he: {title:'סימון נקודות ניטור', signIn:'כניסה עם Google', why:'הכניסה לאפליקציה באישור מנהל בלבד.', pending:'הבקשה שלך נשלחה. אפשר להשתמש באפליקציה אחרי שהמנהל יאשר אותך.', blocked:'הגישה שלך לאפליקציה נחסמה. פנה למנהל.', check:'בדוק שוב', out:'החלף משתמש', offline:'אין חיבור לאינטרנט. התחבר פעם אחת כדי להיכנס.', err:'הכניסה לא הצליחה. נסה שוב.', users:'משתמשים והרשאות', role:'תפקיד', manager:'מנהל', surveyor:'מודד', technician:'טכנאי', approve:'אשר', block:'חסום', del:'מחק', st_pending:'ממתין לאישור', st_approved:'מאושר', st_blocked:'חסום', close:'סגור', me:'(אתה)', none:'אין משתמשים', signedAs:'מחובר כ-{n}, {r}', manage:'ניהול משתמשים', logout:'התנתק'},
+  en: {title:'Monitoring point marking', signIn:'Sign in with Google', why:'Access to the app needs a manager\'s approval.', pending:'Your request was sent. You can use the app once the manager approves you.', blocked:'Your access to the app was blocked. Contact the manager.', check:'Check again', out:'Switch user', offline:'No internet connection. Connect once to sign in.', err:'Sign-in failed. Try again.', users:'Users and permissions', role:'Role', manager:'Manager', surveyor:'Surveyor', technician:'Technician', approve:'Approve', block:'Block', del:'Delete', st_pending:'Waiting for approval', st_approved:'Approved', st_blocked:'Blocked', close:'Close', me:'(you)', none:'No users', signedAs:'Signed in as {n}, {r}', manage:'Manage users', logout:'Sign out'},
+  es: {title:'Marcado de puntos de monitoreo', signIn:'Entrar con Google', why:'El acceso a la app necesita la aprobación de un gerente.', pending:'Tu solicitud fue enviada. Podrás usar la app cuando el gerente te apruebe.', blocked:'Tu acceso a la app fue bloqueado. Contacta al gerente.', check:'Comprobar de nuevo', out:'Cambiar de usuario', offline:'Sin conexión a internet. Conéctate una vez para entrar.', err:'No se pudo entrar. Inténtalo de nuevo.', users:'Usuarios y permisos', role:'Rol', manager:'Gerente', surveyor:'Topógrafo', technician:'Técnico', approve:'Aprobar', block:'Bloquear', del:'Eliminar', st_pending:'Esperando aprobación', st_approved:'Aprobado', st_blocked:'Bloqueado', close:'Cerrar', me:'(tú)', none:'No hay usuarios', signedAs:'Conectado como {n}, {r}', manage:'Gestionar usuarios', logout:'Cerrar sesión'}
+}[lang] || null;
+const t = (k, v) => { let s = (TX || {})[k] || k; if (v) for (const n in v) s = s.split('{' + n + '}').join(v[n]); return s; };
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ROLES = ['manager', 'surveyor', 'technician'];
+const CACHE = 'markAuth';   // last known approval, so the app works offline in the field
+const cached = () => { try { return JSON.parse(localStorage.getItem(CACHE) || 'null'); } catch (e) { return null; } };
+const setCache = v => { try { v ? localStorage.setItem(CACHE, JSON.stringify(v)) : localStorage.removeItem(CACHE); } catch (e) {} };
+
+// window.APP_USER = {name, role, roleLabel}: printed on the marked photo and in the exported list
+function setUser(name, role){
+  window.APP_ROLE = role || null;
+  window.APP_USER = name ? {name, role, roleLabel:t(role || 'technician')} : null;
+  window.dispatchEvent(new CustomEvent('appuser', {detail:window.APP_USER}));
+}
+if (cfg) start();
+
+function css(){
+  const s = document.createElement('style');
+  s.textContent = `#gate,#uAdm{position:fixed;inset:0;z-index:100;background:#16181c;color:#fff;display:flex;align-items:center;justify-content:center;padding:20px;font:16px/1.5 Rubik,Arial,sans-serif;overflow:auto}
+#gate[hidden],#uAdm[hidden]{display:none}
+#gate .card{max-width:360px;width:100%;text-align:center;display:grid;gap:14px}
+#gate h1{font-size:22px;margin:0}#gate p{margin:0;color:#c9ced6}
+.gb{height:48px;border:0;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;padding:0 16px}
+.gb.main{background:#d71f26;color:#fff}.gb.sec{background:#2f343b;color:#fff}
+#uAdm{align-items:flex-start;background:rgba(0,0,0,.6)}
+#uAdm .box{background:#fff;color:#16181c;border-radius:14px;max-width:560px;width:100%;padding:16px;display:grid;gap:10px}
+#uAdm .hd{display:flex;align-items:center;gap:8px}#uAdm h2{flex:1;margin:0;font-size:19px}
+.urow{border:1px solid #d9dde3;border-radius:10px;padding:10px;display:grid;gap:8px}
+.urow .who{font-weight:700;word-break:break-all}.urow .em{font-size:13px;color:#5d636d;word-break:break-all}
+.urow .ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.urow select{height:40px;border:1px solid #c9ced6;border-radius:8px;font:inherit;padding:0 8px;background:#fff}
+.urow button{height:40px;border:1px solid #c9ced6;border-radius:8px;background:#fff;font:inherit;padding:0 12px;cursor:pointer}
+.urow button.ok{background:#1e9e3a;border-color:#1e9e3a;color:#fff}.urow button.bad{color:#d71f26}
+.pill{font-size:13px;border-radius:999px;padding:2px 10px;background:#eef0f3}.pill.pending{background:#fff2c2}.pill.blocked{background:#ffd9d9}.pill.approved{background:#d9f5df}
+#uInfo{display:grid;gap:6px}`;
+  document.head.appendChild(s);
+}
+
+async function start(){
+  css();
+  const dir = lang === 'he' ? 'rtl' : 'ltr';
+  const gate = document.createElement('div'); gate.id = 'gate'; gate.dir = dir;
+  gate.innerHTML = `<div class="card"><img src="icon-192.png" alt="" width="72" height="72" style="margin:0 auto;border-radius:16px"><h1>${esc(t('title'))}</h1><p id="gMsg"></p><button class="gb main" id="gIn" hidden>${esc(t('signIn'))}</button><button class="gb main" id="gCheck" hidden>${esc(t('check'))}</button><button class="gb sec" id="gOut" hidden>${esc(t('out'))}</button></div>`;
+  document.body.appendChild(gate);
+  const $ = id => document.getElementById(id);
+  const show = (msg, btns) => { gate.hidden = false; $('gMsg').textContent = msg; ['gIn', 'gCheck', 'gOut'].forEach(b => $(b).hidden = !btns.includes(b)); };
+  const c0 = cached();
+  if (c0 && c0.status === 'approved') { gate.hidden = true; setUser(c0.name, c0.role); } else show(t('why'), []);
+
+  let fb;
+  try {
+    const [app, auth, fs] = await Promise.all([import(G + 'firebase-app.js'), import(G + 'firebase-auth.js'), import(G + 'firebase-firestore.js')]);
+    fb = {app, auth, fs};
+  } catch (e) {
+    if (!(c0 && c0.status === 'approved')) show(t('offline'), []);
+    return;
+  }
+  const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app), db = fb.fs.getFirestore(app);
+  const {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp} = fb.fs;
+  let me = null, isAdmin = false;
+
+  $('gIn').onclick = async () => {
+    const p = new fb.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'});
+    try { await fb.auth.signInWithPopup(auth, p); }
+    catch (e) {
+      if (e && /popup-blocked|operation-not-supported/.test(e.code || '')) { try { await fb.auth.signInWithRedirect(auth, p); return; } catch (e2) {} }
+      if (e && /popup-closed|cancelled-popup/.test(e.code || '')) return;
+      show(t('err') + (e && e.code ? ` (${e.code})` : ''), ['gIn']);
+    }
+  };
+  $('gOut').onclick = () => { setCache(null); fb.auth.signOut(auth); };
+  $('gCheck').onclick = () => check(auth.currentUser);
+  fb.auth.getRedirectResult(auth).catch(() => {});
+
+  async function check(u){
+    if (!u) { setCache(null); setUser(null); removeMenu(); show(t('why'), ['gIn']); return; }
+    const ref = doc(db, 'users', u.uid);
+    let d;
+    try {
+      const snap = await getDoc(ref);
+      if (snap.exists()) d = snap.data();
+      else {
+        // the owner's account is approved as manager by the security rules; everyone else starts as pending
+        try { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'approved', role:'manager', at:serverTimestamp()}); d = {status:'approved', role:'manager'}; }
+        catch (e) { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'pending', at:serverTimestamp()}); d = {status:'pending'}; }
+      }
+    } catch (e) {
+      const c = cached();
+      if (c && c.uid === u.uid && c.status === 'approved') { gate.hidden = true; return; }
+      show(t('offline'), ['gCheck', 'gOut']); return;
+    }
+    setCache({uid:u.uid, status:d.status, role:d.role || null, name:u.displayName || u.email || ''});
+    me = {uid:u.uid, name:u.displayName || u.email || '', role:d.role || null};
+    if (d.status === 'approved') {
+      setUser(me.name, d.role || 'technician'); gate.hidden = true;
+      try { await getDocs(collection(db, 'users')); isAdmin = true; } catch (e) { isAdmin = false; }
+      addMenu();
+    } else {
+      setUser(null); removeMenu();
+      show(d.status === 'blocked' ? t('blocked') : t('pending'), d.status === 'blocked' ? ['gOut'] : ['gCheck', 'gOut']);
+    }
+  }
+  fb.auth.onAuthStateChanged(auth, check);
+
+  /* menu entry: who is signed in, and the user manager for managers */
+  function removeMenu(){ document.getElementById('uInfo')?.remove(); }
+  function addMenu(){
+    removeMenu();
+    const sheet = document.querySelector('#sheet .hint[style*="text-align:center"]'); if (!sheet) return;
+    const box = document.createElement('section'); box.id = 'uInfo'; box.dir = dir;
+    box.innerHTML = `<p class="hint">${esc(t('signedAs', {n:me.name, r:t(me.role || 'technician')}))}</p><div class="row">${isAdmin ? `<button class="ib main" id="uOpen">${esc(t('manage'))}</button>` : ''}<button class="ib" id="uLogout">${esc(t('logout'))}</button></div>`;
+    sheet.parentNode.insertBefore(box, sheet);
+    if (isAdmin) $('uOpen').onclick = openAdmin;
+    $('uLogout').onclick = () => { setCache(null); fb.auth.signOut(auth); };
+  }
+
+  async function openAdmin(){
+    let ov = $('uAdm'); if (!ov) { ov = document.createElement('div'); ov.id = 'uAdm'; ov.dir = dir; document.body.appendChild(ov); }
+    ov.hidden = false;
+    const snap = await getDocs(collection(db, 'users'));
+    const order = {pending:0, approved:1, blocked:2};
+    const users = snap.docs.map(x => ({id:x.id, ...x.data()})).sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || String(a.name).localeCompare(String(b.name)));
+    ov.innerHTML = `<div class="box"><div class="hd"><h2>${esc(t('users'))}</h2><button class="gb sec" style="height:40px" id="uClose">${esc(t('close'))}</button></div>${users.length ? users.map(u => `<div class="urow" data-id="${esc(u.id)}"><div><span class="who">${esc(u.name || u.email)}</span> ${u.id === me.uid ? esc(t('me')) : ''} <span class="pill ${esc(u.status)}">${esc(t('st_' + u.status))}</span></div><div class="em">${esc(u.email)}</div><div class="ctl"><label>${esc(t('role'))} <select data-role>${ROLES.map(r => `<option value="${r}"${(u.role || 'technician') === r ? ' selected' : ''}>${esc(t(r))}</option>`).join('')}</select></label>${u.id === me.uid ? '' : `${u.status !== 'approved' ? `<button class="ok" data-act="approve">${esc(t('approve'))}</button>` : ''}${u.status !== 'blocked' ? `<button class="bad" data-act="block">${esc(t('block'))}</button>` : ''}<button class="bad" data-act="del">${esc(t('del'))}</button>`}</div></div>`).join('') : `<p>${esc(t('none'))}</p>`}</div>`;
+    $('uClose').onclick = () => { ov.hidden = true; };
+    ov.onchange = async e => { const s = e.target.closest('[data-role]'); if (!s) return; const id = s.closest('.urow').dataset.id; await updateDoc(doc(db, 'users', id), {role:s.value}); if (id === me.uid) { me.role = s.value; setUser(me.name, s.value); } };
+    ov.onclick = async e => {
+      const b = e.target.closest('[data-act]'); if (!b) return; const row = b.closest('.urow'), id = row.dataset.id, role = row.querySelector('[data-role]').value;
+      if (b.dataset.act === 'approve') await updateDoc(doc(db, 'users', id), {status:'approved', role});
+      if (b.dataset.act === 'block') await updateDoc(doc(db, 'users', id), {status:'blocked'});
+      if (b.dataset.act === 'del') await deleteDoc(doc(db, 'users', id));
+      openAdmin();
+    };
+  }
+}
