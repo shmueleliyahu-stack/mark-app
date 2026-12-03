@@ -188,7 +188,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v10 · 2026-12-03</p>
+        <p class="hint" style="text-align:center">v11 · 2026-12-03</p>
       </div>
     </div>
   </main>
@@ -718,8 +718,16 @@ $('bXlsx').onclick = () => { if (!marks.length) { toast(t('noPoints')); return; 
 $('bList').onclick = () => $('bXlsxShare').onclick();
 $('bXlsxShare').onclick = async () => {
   if (!marks.length) { toast(t('noPoints')); return; }
-  const b = listXlsx(), f = new File([b], listName(), {type:b.type});
-  try { if (navigator.canShare && navigator.canShare({files:[f]})) { await navigator.share({files:[f], title:proj.trim() || t('listTitle')}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const b = listXlsx(), f = new File([b], listName(), {type:b.type}), title = proj.trim() || t('listTitle');
+  // Android Chrome can't share .xlsx, so fall back to CSV, which Excel opens with the same columns
+  const coll = new Intl.Collator('en', {numeric:true});
+  const rows = marks.slice().sort((x, y) => (KEYS.indexOf(x.t) - KEYS.indexOf(y.t)) || coll.compare(x.name, y.name));
+  const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const csv = '\ufeff' + ['TRIMBLE NAME,EXTERNAL ID,TUNNELDATA NAME,X,Y,Z', ...rows.map(m => [q(m.name), '', '', '', '', ''].join(','))].join('\r\n') + '\r\n';
+  const fc = new File([csv], listName().replace(/\.xlsx$/, '.csv'), {type:'text/csv'});
+  for (const file of [f, fc]) {
+    try { if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file], title}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
   if (await saveFile(b, listName())) toast(t('xlsxFallback'));
 };
 function mergeTypes(arr){ if (!Array.isArray(arr)) return; const add = arr.filter(t => t && t.k && !TYPES[t.k]); if (add.length) { setTypes([...typeList(), ...add]); add.forEach(t => next[t.k] = next[t.k] || t.def); remember(); renderTypes(); } }
