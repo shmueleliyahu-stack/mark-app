@@ -54,7 +54,7 @@ async function start(){
   const $ = id => document.getElementById(id);
   const show = (msg, btns) => { gate.hidden = false; $('gMsg').textContent = msg; ['gIn', 'gCheck', 'gOut'].forEach(b => $(b).hidden = !btns.includes(b)); };
   const c0 = cached();
-  if (c0 && c0.status === 'approved') { gate.hidden = true; setUser(c0.name, c0.role); } else show(t('why'), []);
+  if (c0 && c0.status === 'approved') { gate.hidden = true; try { const pc = JSON.parse(localStorage.getItem('markProjShared') || 'null'); if (pc) window.APP_PROJECTS = pc; } catch (e) {} setUser(c0.name, c0.role); } else show(t('why'), []);
 
   let fb;
   try {
@@ -65,7 +65,26 @@ async function start(){
     return;
   }
   const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app), db = fb.fs.getFirestore(app);
-  const {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp} = fb.fs;
+  const {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove} = fb.fs;
+  /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
+  let unsubP = null;
+  const pid = n => encodeURIComponent(n).slice(0, 700);
+  function watchProjects(){
+    if (unsubP) return;
+    unsubP = onSnapshot(collection(db, 'projects'), snap => {
+      const o = {}; snap.docs.forEach(d => { const x = d.data(); if (x.name) o[x.name] = Array.isArray(x.stations) ? x.stations : []; });
+      window.APP_PROJECTS = o; try { localStorage.setItem('markProjShared', JSON.stringify(o)); } catch (e) {}
+      window.dispatchEvent(new CustomEvent('appprojects'));
+    }, () => {});
+  }
+  function projOps(role){
+    window.APP_PROJ = ['manager', 'surveyor'].includes(role) ? {
+      add: n => setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', at:serverTimestamp()}, {merge:true}).catch(() => {}),
+      addSt: (n, st) => setDoc(doc(db, 'projects', pid(n)), {name:n, stations:arrayUnion(st)}, {merge:true}).catch(() => {}),
+      del: n => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {}),
+      delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {})
+    } : null;
+  }
   let me = null, isAdmin = false;
 
   $('gIn').onclick = async () => {
@@ -82,7 +101,7 @@ async function start(){
   fb.auth.getRedirectResult(auth).catch(() => {});
 
   async function check(u){
-    if (!u) { setCache(null); setUser(null); removeMenu(); show(t('why'), ['gIn']); return; }
+    if (!u) { setCache(null); if (unsubP) { unsubP(); unsubP = null; } window.APP_PROJECTS = null; window.APP_PROJ = null; setUser(null); removeMenu(); show(t('why'), ['gIn']); return; }
     const ref = doc(db, 'users', u.uid);
     let d;
     try {
@@ -101,7 +120,7 @@ async function start(){
     setCache({uid:u.uid, status:d.status, role:d.role || null, name:u.displayName || u.email || ''});
     me = {uid:u.uid, name:u.displayName || u.email || '', role:d.role || null};
     if (d.status === 'approved') {
-      setUser(me.name, d.role || 'technician'); gate.hidden = true;
+      projOps(d.role || 'technician'); watchProjects(); setUser(me.name, d.role || 'technician'); gate.hidden = true;
       try { await getDocs(collection(db, 'users')); isAdmin = true; } catch (e) { isAdmin = false; }
       addMenu();
     } else {
@@ -131,7 +150,7 @@ async function start(){
     const users = snap.docs.map(x => ({id:x.id, ...x.data()})).sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3) || String(a.name).localeCompare(String(b.name)));
     ov.innerHTML = `<div class="box"><div class="hd"><h2>${esc(t('users'))}</h2><button class="gb sec" style="height:40px" id="uClose">${esc(t('close'))}</button></div>${users.length ? users.map(u => `<div class="urow" data-id="${esc(u.id)}"><div><span class="who">${esc(u.name || u.email)}</span> ${u.id === me.uid ? esc(t('me')) : ''} <span class="pill ${esc(u.status)}">${esc(t('st_' + u.status))}</span></div><div class="em">${esc(u.email)}</div><div class="ctl"><label>${esc(t('role'))} <select data-role>${ROLES.map(r => `<option value="${r}"${(u.role || 'technician') === r ? ' selected' : ''}>${esc(t(r))}</option>`).join('')}</select></label>${u.id === me.uid ? '' : `${u.status !== 'approved' ? `<button class="ok" data-act="approve">${esc(t('approve'))}</button>` : ''}${u.status !== 'blocked' ? `<button class="bad" data-act="block">${esc(t('block'))}</button>` : ''}<button class="bad" data-act="del">${esc(t('del'))}</button>`}</div></div>`).join('') : `<p>${esc(t('none'))}</p>`}</div>`;
     $('uClose').onclick = () => { ov.hidden = true; };
-    ov.onchange = async e => { const s = e.target.closest('[data-role]'); if (!s) return; const id = s.closest('.urow').dataset.id; await updateDoc(doc(db, 'users', id), {role:s.value}); if (id === me.uid) { me.role = s.value; setUser(me.name, s.value); } };
+    ov.onchange = async e => { const s = e.target.closest('[data-role]'); if (!s) return; const id = s.closest('.urow').dataset.id; await updateDoc(doc(db, 'users', id), {role:s.value}); if (id === me.uid) { me.role = s.value; projOps(s.value); setUser(me.name, s.value); } };
     ov.onclick = async e => {
       const b = e.target.closest('[data-act]'); if (!b) return; const row = b.closest('.urow'), id = row.dataset.id, role = row.querySelector('[data-role]').value;
       if (b.dataset.act === 'approve') await updateDoc(doc(db, 'users', id), {status:'approved', role});

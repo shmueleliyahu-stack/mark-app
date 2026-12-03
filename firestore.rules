@@ -6,6 +6,12 @@ service cloud.firestore {
     function owner() { return signedIn() && request.auth.token.email == "OWNER_EMAIL"; }
     function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
     function manager() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved' && me().role == 'manager'; }
+    function approved() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved'; }
+    function editor() { return owner() || (approved() && me().role in ['manager', 'surveyor']); }
+    match /projects/{pid} {
+      allow read: if owner() || approved();
+      allow write: if editor();
+    }
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || owner() || manager());
       allow list: if owner() || manager();
