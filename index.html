@@ -188,7 +188,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v8 · 2026-12-03</p>
+        <p class="hint" style="text-align:center">v9 · 2026-12-03</p>
       </div>
     </div>
   </main>
@@ -391,7 +391,9 @@ function loadFile(f, restore){
 }
 /* in-app camera (avoids Android killing the app while the camera app is open) */
 let camStream = null, camDenied = false;
-try { navigator.permissions.query({name:'camera'}).then(st => { camDenied = st.state === 'denied'; st.onchange = () => { camDenied = st.state === 'denied'; }; }).catch(() => {}); } catch (e) {}
+try { camDenied = Date.now() - (+localStorage.getItem('camDeniedAt') || 0) < 864e5; } catch (e) {}
+function setDenied(v){ camDenied = v; try { localStorage.setItem('camDeniedAt', v ? String(Date.now()) : '0'); } catch (e) {} }
+try { navigator.permissions.query({name:'camera'}).then(st => { if (st.state === 'denied') setDenied(true); if (st.state === 'granted') setDenied(false); st.onchange = () => setDenied(st.state === 'denied'); }).catch(() => {}); } catch (e) {}
 const liveOK = () => !camDenied && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext && window.top === window;
 async function openCam(){
   $('camBox').hidden = false;
@@ -399,7 +401,7 @@ async function openCam(){
     camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:4096}, height:{ideal:3072}}, audio:false});
     const v = $('camV'); v.srcObject = camStream; await v.play().catch(() => {});
   } catch (e) {
-    if (e && e.name === 'NotAllowedError') camDenied = true;
+    if (!e || e.name !== 'NotReadableError') setDenied(true);
     if (camStream) camStream.getTracks().forEach(tr => tr.stop()); camStream = null;
     $('camV').hidden = true; $('camShot').hidden = true; $('camGal').hidden = false; $('camMsg').hidden = false;
     $('camMsg').textContent = t('camFail') + ' (' + (e && e.name || 'error') + ')';
