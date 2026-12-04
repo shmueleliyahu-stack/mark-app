@@ -5,18 +5,37 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function owner() { return signedIn() && request.auth.token.email == "OWNER_EMAIL"; }
     function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
-    function manager() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved' && me().role == 'manager'; }
+    function manager() { return owner() || (signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved' && me().role == 'manager'); }
     function approved() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved'; }
     function editor() { return owner() || (approved() && me().role in ['manager', 'surveyor']); }
+    function invited() { return signedIn() && request.auth.token.email != null && exists(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())); }
+    function invite() { return get(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())).data; }
     match /projects/{pid} {
       allow read: if owner() || approved();
       allow write: if editor();
     }
     match /users/{uid} {
-      allow get: if signedIn() && (request.auth.uid == uid || owner() || manager());
-      allow list: if owner() || manager();
-      allow create: if signedIn() && request.auth.uid == uid && (owner() || (request.resource.data.status == 'pending' && !('role' in request.resource.data)));
-      allow update, delete: if owner() || manager();
+      allow get: if signedIn() && (request.auth.uid == uid || manager());
+      allow list: if manager();
+      allow create: if signedIn() && request.auth.uid == uid && (owner()
+        || (request.resource.data.status == 'pending' && !('role' in request.resource.data))
+        || (invited() && request.resource.data.status == 'approved' && request.resource.data.role == invite().role));
+      allow update, delete: if manager();
+    }
+    // team members the manager added by email: approved automatically on first sign-in
+    match /invites/{email} {
+      allow get: if signedIn() && request.auth.token.email.lower() == email;
+      allow read, write: if manager();
+    }
+    // what each person has taken and where they are going (manager board)
+    match /field/{uid} {
+      allow read: if manager() || (signedIn() && request.auth.uid == uid);
+      allow write: if manager() || (approved() && request.auth.uid == uid);
+    }
+    // the department's instrument list
+    match /instruments/{id} {
+      allow read: if approved() || owner();
+      allow write: if manager();
     }
   }
 }

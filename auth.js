@@ -65,7 +65,7 @@ async function start(){
     return;
   }
   const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app), db = fb.fs.getFirestore(app);
-  const {doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove} = fb.fs;
+  const {doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove} = fb.fs;
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
@@ -101,7 +101,7 @@ async function start(){
   fb.auth.getRedirectResult(auth).catch(() => {});
 
   async function check(u){
-    if (!u) { setCache(null); if (unsubP) { unsubP(); unsubP = null; } window.APP_PROJECTS = null; window.APP_PROJ = null; setUser(null); removeMenu(); show(t('why'), ['gIn']); return; }
+    if (!u) { stopSync(); setCache(null); if (unsubP) { unsubP(); unsubP = null; } window.APP_PROJECTS = null; window.APP_PROJ = null; setUser(null); removeMenu(); show(t('why'), ['gIn']); return; }
     const ref = doc(db, 'users', u.uid);
     let d;
     try {
@@ -110,7 +110,12 @@ async function start(){
       else {
         // the owner's account is approved as manager by the security rules; everyone else starts as pending
         try { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'approved', role:'manager', at:serverTimestamp()}); d = {status:'approved', role:'manager'}; }
-        catch (e) { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'pending', at:serverTimestamp()}); d = {status:'pending'}; }
+        catch (e) {
+          // a team member the manager added by email is approved with the role the manager chose
+          let inv = null; try { const s2 = await getDoc(doc(db, 'invites', String(u.email || '').toLowerCase())); if (s2.exists()) inv = s2.data(); } catch (e2) {}
+          if (inv && inv.role) { await setDoc(ref, {email:u.email || '', name:u.displayName || inv.name || '', status:'approved', role:inv.role, at:serverTimestamp()}); d = {status:'approved', role:inv.role}; }
+          else { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'pending', at:serverTimestamp()}); d = {status:'pending'}; }
+        }
       }
     } catch (e) {
       const c = cached();
@@ -122,13 +127,49 @@ async function start(){
     if (d.status === 'approved') {
       projOps(d.role || 'technician'); watchProjects(); setUser(me.name, d.role || 'technician'); gate.hidden = true;
       try { await getDocs(collection(db, 'users')); isAdmin = true; } catch (e) { isAdmin = false; }
-      addMenu();
+      addMenu(); fieldSync(u); mgrOps(isAdmin);
     } else {
       setUser(null); removeMenu();
       show(d.status === 'blocked' ? t('blocked') : t('pending'), d.status === 'blocked' ? ['gOut'] : ['gCheck', 'gOut']);
     }
   }
   fb.auth.onAuthStateChanged(auth, check);
+
+  /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
+  let unsubF = null, unsubM = [];
+  function stopSync(){ if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; }
+  function fieldSync(u){
+    if (unsubF) return; const fref = doc(db, 'field', u.uid);
+    window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
+    unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});
+  }
+  /* manager board data: team (users + invites), field docs, instruments */
+  function mgrOps(on){
+    if (!on || window.APP_MGR) return;
+    const st = {users:[], invites:[], field:{}, inst:[]}, subs = new Set();
+    const view = () => {
+      const emails = new Set(st.users.map(x => String(x.email || '').toLowerCase()));
+      const team = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email, email:x.email || '', role:x.role || 'technician', pending:false}))
+        .concat(st.invites.filter(x => !emails.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, email:x.id, role:x.role || 'technician', pending:true})));
+      return {live:true, team, field:st.field, inst:st.inst};
+    };
+    const emit = () => subs.forEach(f => f(view()));
+    unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
+    const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
+    window.APP_MGR = {
+      watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
+      addMember: m => setDoc(doc(db, 'invites', m.email.toLowerCase()), {name:m.name, role:m.role, by:me.uid, at:serverTimestamp()}),
+      updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), {role:p.role}),
+      delMember: id => inv(id) ? deleteDoc(doc(db, 'invites', inv(id))) : updateDoc(doc(db, 'users', id), {status:'blocked'}),
+      setField: (id, p) => setDoc(doc(db, 'field', id), {...p, by:me.uid, updatedAt:Date.now()}, {merge:true}),
+      addInst: x => addDoc(collection(db, 'instruments'), {...x, at:serverTimestamp()}),
+      delInst: id => deleteDoc(doc(db, 'instruments', id))
+    };
+    window.dispatchEvent(new CustomEvent('appmgr'));
+  }
 
   /* menu entry: who is signed in, and the user manager for managers */
   function removeMenu(){ document.getElementById('uInfo')?.remove(); }
