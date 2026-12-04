@@ -54,7 +54,7 @@ async function start(){
   const $ = id => document.getElementById(id);
   const show = (msg, btns) => { gate.hidden = false; $('gMsg').textContent = msg; ['gIn', 'gCheck', 'gOut'].forEach(b => $(b).hidden = !btns.includes(b)); };
   const c0 = cached();
-  if (c0 && c0.status === 'approved') { gate.hidden = true; try { const pc = JSON.parse(localStorage.getItem('markProjShared') || 'null'); if (pc) window.APP_PROJECTS = pc; } catch (e) {} setUser(c0.name, c0.role); } else show(t('why'), []);
+  if (c0 && c0.status === 'approved') { gate.hidden = true; try { const pc = JSON.parse(localStorage.getItem('markProjShared') || 'null'); if (pc) window.APP_PROJECTS = pc; } catch (e) {} try { const tm = JSON.parse(localStorage.getItem('markTeam') || 'null'); if (tm) window.APP_TEAM = tm; } catch (e) {} setUser(c0.name, c0.role); } else show(t('why'), []);
 
   let fb;
   try {
@@ -72,7 +72,7 @@ async function start(){
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
-      const o = {}; snap.docs.forEach(d => { const x = d.data(); if (x.name) o[x.name] = Array.isArray(x.stations) ? x.stations : []; });
+      const o = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) o[x.name] = Array.isArray(x.stations) ? x.stations : []; });
       window.APP_PROJECTS = o; try { localStorage.setItem('markProjShared', JSON.stringify(o)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('appprojects'));
     }, () => {});
@@ -154,7 +154,10 @@ async function start(){
       return {live:true, team, field:st.field, inst:st.inst};
     };
     const emit = () => subs.forEach(f => f(view()));
-    unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); }, () => {}));
+    // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
+    let lastTeam = '';
+    const pubTeam = () => { const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', '__team__'), {team:tm}).catch(() => {}); };
+    unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
