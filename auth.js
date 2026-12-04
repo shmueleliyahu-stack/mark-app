@@ -82,13 +82,19 @@ async function start(){
     window.APP_PROJ = ['manager', 'surveyor'].includes(role) ? {
       add: n => setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', at:serverTimestamp()}, {merge:true}).catch(() => {}),
       addSt: (n, st) => setDoc(doc(db, 'projects', pid(n)), {name:n, stations:arrayUnion(st)}, {merge:true}).catch(() => {}),
-      del: n => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {}),
+      del: n => getDocs(collection(db, 'projects')).then(q => Promise.all(q.docs.filter(x => x.id === pid(n) || (x.id !== '__team__' && x.data().name === n)).map(x => deleteDoc(doc(db, 'projects', x.id))))).catch(() => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {})),
       delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {}),
       // work areas inside a project (e.g. North Portal, Bar Ilan)
       addArea: (n, a) => setDoc(doc(db, 'projects', pid(n)), {name:n, areas:arrayUnion(a)}, {merge:true}).catch(() => {}),
       delArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {areas:arrayRemove(a)}).catch(() => {}),
       // most survey measurements per day in this project (0 = no limit)
-      setCap: (n, c) => setDoc(doc(db, 'projects', pid(n)), {name:n, dayCap:c}, {merge:true}).catch(() => {})
+      setCap: (n, c) => setDoc(doc(db, 'projects', pid(n)), {name:n, dayCap:c}, {merge:true}).catch(() => {}),
+      // rename: move the project document, then point stations and installed instruments at the new name
+      rename: async (o, n) => {
+        const P = (await getDocs(collection(db, 'projects'))).docs.filter(x => x.id === pid(o) || (x.id !== '__team__' && x.data().name === o)), d = Object.assign({}, ...P.map(x => x.data()));
+        await setDoc(doc(db, 'projects', pid(n)), {...d, name:n}, {merge:true}); await Promise.all(P.filter(x => x.id !== pid(n)).map(x => deleteDoc(doc(db, 'projects', x.id))));
+        for (const c of ['stations', 'installs']) { try { const q = await getDocs(collection(db, c)); await Promise.all(q.docs.filter(x => x.data().project === o).map(x => updateDoc(doc(db, c, x.id), {project:n}))); } catch (e) {} }
+      }
     } : null;
   }
   let me = null, isAdmin = false;
