@@ -1,7 +1,7 @@
 // Offline cache for the marking app. Bump VERSION when index.html changes.
-const VERSION = 'mark-v46';
+const VERSION = 'mark-v47';
 const OCR = 'mark-ocr-5.1.1';   // label reading engine (~11 MB), kept across app updates
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './auth.js', './firebase-config.js', './lib/zxing-reader.js', './lib/zxing_reader.wasm', './lib/qrcode.js'];
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './auth.js', './firebase-config.js', './lib/zxing-reader.js', './lib/zxing_reader.wasm', './lib/qrcode.js', './lib/leaflet/leaflet.js', './lib/leaflet/leaflet.css', './lib/leaflet/images/layers.png', './lib/leaflet/images/layers-2x.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== OCR).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
