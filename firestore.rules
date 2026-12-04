@@ -53,6 +53,16 @@ service cloud.firestore {
       allow update: if manager() || (approved() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid);
       allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
     }
+    // open tasks: orange (pool) everyone approved reads and a worker may take or give back; red (poolMgr) is the manager's only
+    match /pool/{id} {
+      allow read: if approved() || owner();
+      allow create, delete: if manager();
+      allow update: if manager() || (approved() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['takenBy', 'takenName', 'takenAt'])
+        && ((resource.data.takenBy == '' && request.resource.data.takenBy == request.auth.uid) || (resource.data.takenBy == request.auth.uid && request.resource.data.takenBy == '')));
+    }
+    match /poolMgr/{id} {
+      allow read, write: if manager();
+    }
     // survey stations: surveyors add them, mark them measured and record their location; frequency, time and assignment are the manager's
     match /stations/{id} {
       allow read: if approved() || owner();

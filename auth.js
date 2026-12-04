@@ -150,8 +150,8 @@ async function start(){
   fb.auth.onAuthStateChanged(auth, check);
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
-  let unsubF = null, unsubM = [], unsubC = null, unsubS = null;
-  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -167,6 +167,16 @@ async function start(){
     window.APP_UID = u.uid;
     window.APP_STN = {add: d => addDoc(collection(db, 'stations'), {...d, by:u.uid, at:Date.now()}), upd: (id, d) => updateDoc(doc(db, 'stations', id), d), del: id => deleteDoc(doc(db, 'stations', id))};
     unsubS = onSnapshot(collection(db, 'stations'), s => { window.APP_STATIONS = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appstations')); }, () => {});
+    // open tasks: orange ones (pool) everyone approved sees and a free worker may take; red ones (poolMgr) only managers see
+    const pc = c => c === 'red' ? 'poolMgr' : 'pool';
+    window.APP_POOL = {
+      add: d => addDoc(collection(db, pc(d.color)), {...d, takenBy:'', takenName:'', takenAt:0, by:u.uid, at:Date.now()}),
+      upd: (x, d) => { const n = {...x, ...d}; delete n.id; if ((d.color || x.color) === x.color) return updateDoc(doc(db, pc(x.color), x.id), d); return setDoc(doc(db, pc(n.color), x.id), n).then(() => deleteDoc(doc(db, pc(x.color), x.id))); },
+      del: x => deleteDoc(doc(db, pc(x.color), x.id)),
+      take: x => updateDoc(doc(db, 'pool', x.id), {takenBy:u.uid, takenName:me.name, takenAt:Date.now()}),
+      drop: x => updateDoc(doc(db, 'pool', x.id), {takenBy:'', takenName:'', takenAt:0})
+    };
+    unsubPool = onSnapshot(collection(db, 'pool'), s => { window.APP_POOL_O = s.docs.map(x => ({...x.data(), id:x.id, color:'orange'})); window.dispatchEvent(new CustomEvent('apppool')); }, () => {});
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
     unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});
     unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});
@@ -174,12 +184,12 @@ async function start(){
   /* manager board data: team (users + invites), field docs, instruments */
   function mgrOps(on){
     if (!on || window.APP_MGR) return;
-    const st = {users:[], invites:[], field:{}, inst:[], installs:[]}, subs = new Set();
+    const st = {users:[], invites:[], field:{}, inst:[], installs:[], poolR:[]}, subs = new Set();
     const view = () => {
       const emails = new Set(st.users.map(x => String(x.email || '').toLowerCase()));
       const team = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email, email:x.email || '', role:x.role || 'technician', pending:false}))
         .concat(st.invites.filter(x => !emails.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, email:x.id, role:x.role || 'technician', pending:true})));
-      return {live:true, team, field:st.field, inst:st.inst, installs:st.installs};
+      return {live:true, team, field:st.field, inst:st.inst, installs:st.installs, poolR:st.poolR};
     };
     const emit = () => subs.forEach(f => f(view()));
     // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
@@ -189,6 +199,7 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'poolMgr'), s => { st.poolR = s.docs.map(x => ({...x.data(), id:x.id, color:'red'})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
     window.APP_MGR = {
