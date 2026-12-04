@@ -1,6 +1,6 @@
 // Offline cache for the marking app. Bump VERSION when index.html changes.
-const VERSION = 'mark-v22';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './auth.js', './firebase-config.js'];
+const VERSION = 'mark-v23';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './auth.js', './firebase-config.js', './lib/zxing-reader.js', './lib/zxing_reader.wasm', './lib/qrcode.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
