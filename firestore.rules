@@ -46,6 +46,13 @@ service cloud.firestore {
         allow write: if manager();
       }
     }
+    // installed instruments: the installer writes their own, the manager reads and edits all
+    match /installs/{id} {
+      allow read: if manager() || (approved() && resource.data.by == request.auth.uid);
+      allow create: if approved() && request.resource.data.by == request.auth.uid;
+      allow update: if manager() || (approved() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid);
+      allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
+    }
     // the department's instrument list
     match /instruments/{id} {
       allow read: if approved() || owner();

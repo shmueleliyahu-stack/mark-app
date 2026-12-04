@@ -73,8 +73,8 @@ async function start(){
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
-      const o = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) o[x.name] = Array.isArray(x.stations) ? x.stations : []; });
-      window.APP_PROJECTS = o; try { localStorage.setItem('markProjShared', JSON.stringify(o)); } catch (e) {}
+      const o = {}, ar = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; } });
+      window.APP_PROJECTS = o; window.APP_AREAS = ar; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('appprojects'));
     }, () => {});
   }
@@ -83,7 +83,10 @@ async function start(){
       add: n => setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', at:serverTimestamp()}, {merge:true}).catch(() => {}),
       addSt: (n, st) => setDoc(doc(db, 'projects', pid(n)), {name:n, stations:arrayUnion(st)}, {merge:true}).catch(() => {}),
       del: n => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {}),
-      delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {})
+      delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {}),
+      // work areas inside a project (e.g. North Portal, Bar Ilan)
+      addArea: (n, a) => setDoc(doc(db, 'projects', pid(n)), {name:n, areas:arrayUnion(a)}, {merge:true}).catch(() => {}),
+      delArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {areas:arrayRemove(a)}).catch(() => {})
     } : null;
   }
   let me = null, isAdmin = false;
@@ -140,7 +143,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null;
-  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; }
+  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -150,6 +153,8 @@ async function start(){
       for (let i = 0; i < x.parts; i++) { const p = await getDoc(doc(db, 'files', id, 'parts', String(i))); const s = atob(p.data().d), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); parts.push(a); }
       return new Blob(parts, {type:x.type});
     }};
+    // installed instruments (load cells, seismographs...): one doc each, the manager sees them by project and area
+    window.APP_INST = {put: (id, d) => setDoc(doc(db, 'installs', id), {...d, by:u.uid, byName:me.name, updatedAt:Date.now()}, {merge:true}).catch(() => {}), del: id => deleteDoc(doc(db, 'installs', id)).catch(() => {})};
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
     unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});
     unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});
@@ -157,12 +162,12 @@ async function start(){
   /* manager board data: team (users + invites), field docs, instruments */
   function mgrOps(on){
     if (!on || window.APP_MGR) return;
-    const st = {users:[], invites:[], field:{}, inst:[]}, subs = new Set();
+    const st = {users:[], invites:[], field:{}, inst:[], installs:[]}, subs = new Set();
     const view = () => {
       const emails = new Set(st.users.map(x => String(x.email || '').toLowerCase()));
       const team = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email, email:x.email || '', role:x.role || 'technician', pending:false}))
         .concat(st.invites.filter(x => !emails.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, email:x.id, role:x.role || 'technician', pending:true})));
-      return {live:true, team, field:st.field, inst:st.inst};
+      return {live:true, team, field:st.field, inst:st.inst, installs:st.installs};
     };
     const emit = () => subs.forEach(f => f(view()));
     // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
@@ -171,6 +176,7 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
     window.APP_MGR = {
