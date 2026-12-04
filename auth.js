@@ -139,11 +139,14 @@ async function start(){
   fb.auth.onAuthStateChanged(auth, check);
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
-  let unsubF = null, unsubM = [];
-  function stopSync(){ if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; }
+  let unsubF = null, unsubM = [], unsubC = null;
+  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
+    // teaming up: each person publishes their project and crew (crews/{uid}); everyone approved can read them
+    window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
+    unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});
     unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});
   }
   /* manager board data: team (users + invites), field docs, instruments */

@@ -32,6 +32,11 @@ service cloud.firestore {
       allow read: if manager() || (signedIn() && request.auth.uid == uid);
       allow write: if manager() || (approved() && request.auth.uid == uid);
     }
+    // teaming up for a project: each person writes their own entry, every approved user can read them
+    match /crews/{uid} {
+      allow read: if approved() || owner();
+      allow write: if manager() || (approved() && request.auth.uid == uid);
+    }
     // the department's instrument list
     match /instruments/{id} {
       allow read: if approved() || owner();
