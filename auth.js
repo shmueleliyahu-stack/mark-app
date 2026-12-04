@@ -73,8 +73,8 @@ async function start(){
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
-      const o = {}, ar = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; } });
-      window.APP_PROJECTS = o; window.APP_AREAS = ar; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
+      const o = {}, ar = {}, cp = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; cp[x.name] = +x.dayCap || 0; } });
+      window.APP_PROJECTS = o; window.APP_AREAS = ar; window.APP_CAPS = cp; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('appprojects'));
     }, () => {});
   }
@@ -86,7 +86,9 @@ async function start(){
       delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {}),
       // work areas inside a project (e.g. North Portal, Bar Ilan)
       addArea: (n, a) => setDoc(doc(db, 'projects', pid(n)), {name:n, areas:arrayUnion(a)}, {merge:true}).catch(() => {}),
-      delArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {areas:arrayRemove(a)}).catch(() => {})
+      delArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {areas:arrayRemove(a)}).catch(() => {}),
+      // most survey measurements per day in this project (0 = no limit)
+      setCap: (n, c) => setDoc(doc(db, 'projects', pid(n)), {name:n, dayCap:c}, {merge:true}).catch(() => {})
     } : null;
   }
   let me = null, isAdmin = false;
@@ -142,8 +144,8 @@ async function start(){
   fb.auth.onAuthStateChanged(auth, check);
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
-  let unsubF = null, unsubM = [], unsubC = null;
-  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; }
+  let unsubF = null, unsubM = [], unsubC = null, unsubS = null;
+  function stopSync(){ if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -155,6 +157,10 @@ async function start(){
     }};
     // installed instruments (load cells, seismographs...): one doc each, the manager sees them by project and area
     window.APP_INST = {put: (id, d) => setDoc(doc(db, 'installs', id), {...d, by:u.uid, byName:me.name, updatedAt:Date.now()}, {merge:true}).catch(() => {}), del: id => deleteDoc(doc(db, 'installs', id)).catch(() => {})};
+    // survey stations: everyone approved reads them; surveyors add and mark measured, the manager sets frequency (firestore.rules)
+    window.APP_UID = u.uid;
+    window.APP_STN = {add: d => addDoc(collection(db, 'stations'), {...d, by:u.uid, at:Date.now()}), upd: (id, d) => updateDoc(doc(db, 'stations', id), d), del: id => deleteDoc(doc(db, 'stations', id))};
+    unsubS = onSnapshot(collection(db, 'stations'), s => { window.APP_STATIONS = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appstations')); }, () => {});
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
     unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});
     unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});

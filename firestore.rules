@@ -53,6 +53,13 @@ service cloud.firestore {
       allow update: if manager() || (approved() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid);
       allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
     }
+    // survey stations: surveyors add them and mark them measured; frequency, time and assignment are the manager's
+    match /stations/{id} {
+      allow read: if approved() || owner();
+      allow create: if editor();
+      allow update: if manager() || (editor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt', 'lastBy', 'log']));
+      allow delete: if manager();
+    }
     // the department's instrument list
     match /instruments/{id} {
       allow read: if approved() || owner();
