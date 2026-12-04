@@ -183,11 +183,12 @@ async function start(){
       delInst: id => deleteDoc(doc(db, 'instruments', id)),
       // plan files: kept in Firestore in parts of 600 KB (free plan, no Storage bucket needed)
       putFile: async f => {
-        const buf = new Uint8Array(await f.arrayBuffer()), PART = 600 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const buf = new Uint8Array(await f.arrayBuffer()), PART = 512 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
-        for (let i = 0; i < n; i++) await setDoc(doc(db, 'files', id, 'parts', String(i)), {d:b64(buf.subarray(i * PART, (i + 1) * PART))});
+        const wait = (pr, what) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout ' + what), {code:'timeout'})), 90000))]);
+        for (let i = 0; i < n; i++) await wait(setDoc(doc(db, 'files', id, 'parts', String(i)), {d:b64(buf.subarray(i * PART, (i + 1) * PART))}), 'part ' + (i + 1) + '/' + n);
         const meta = {name:f.name, type:f.type || '', size:f.size, parts:n, by:me.uid, at:Date.now()};
-        await setDoc(doc(db, 'files', id), meta); return {id, name:f.name, size:f.size, type:f.type || ''};
+        await wait(setDoc(doc(db, 'files', id), meta), 'meta'); return {id, name:f.name, size:f.size, type:f.type || ''};
       }
     };
     window.dispatchEvent(new CustomEvent('appmgr'));
