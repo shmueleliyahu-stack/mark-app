@@ -167,9 +167,9 @@ async function start(){
     const emit = () => subs.forEach(f => f(view()));
     // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
     let lastTeam = '';
-    const pubTeam = () => { const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', '__team__'), {team:tm}).catch(() => {}); };
+    const pubTeam = () => { const em = new Set(st.users.map(x => String(x.email || '').toLowerCase())); const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).concat(st.invites.filter(x => !em.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, role:x.role || 'technician'}))).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', '__team__'), {team:tm}).catch(() => {}); };
     unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
-    unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
