@@ -37,6 +37,15 @@ service cloud.firestore {
       allow read: if approved() || owner();
       allow write: if manager() || (approved() && request.auth.uid == uid);
     }
+    // plan files attached to tasks, stored in parts
+    match /files/{fid} {
+      allow read: if approved() || owner();
+      allow write: if manager();
+      match /parts/{pid} {
+        allow read: if approved() || owner();
+        allow write: if manager();
+      }
+    }
     // the department's instrument list
     match /instruments/{id} {
       allow read: if approved() || owner();

@@ -145,6 +145,11 @@ async function start(){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
     // teaming up: each person publishes their project and crew (crews/{uid}); everyone approved can read them
+    window.APP_FILES = {get: async id => {
+      const m = await getDoc(doc(db, 'files', id)); if (!m.exists()) return null; const x = m.data(), parts = [];
+      for (let i = 0; i < x.parts; i++) { const p = await getDoc(doc(db, 'files', id, 'parts', String(i))); const s = atob(p.data().d), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); parts.push(a); }
+      return new Blob(parts, {type:x.type});
+    }};
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
     unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});
     unsubF = onSnapshot(fref, s => { if (!s.exists()) return; const f = s.data(); window.dispatchEvent(new CustomEvent('appfield', {detail:{...f, by:f.by === u.uid ? 'self' : f.by}})); }, () => {});
@@ -175,7 +180,15 @@ async function start(){
       delMember: id => inv(id) ? deleteDoc(doc(db, 'invites', inv(id))) : updateDoc(doc(db, 'users', id), {status:'blocked'}),
       setField: (id, p) => setDoc(doc(db, 'field', id), {...p, by:me.uid, updatedAt:Date.now()}, {merge:true}),
       addInst: x => addDoc(collection(db, 'instruments'), {...x, at:serverTimestamp()}),
-      delInst: id => deleteDoc(doc(db, 'instruments', id))
+      delInst: id => deleteDoc(doc(db, 'instruments', id)),
+      // plan files: kept in Firestore in parts of 600 KB (free plan, no Storage bucket needed)
+      putFile: async f => {
+        const buf = new Uint8Array(await f.arrayBuffer()), PART = 600 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+        for (let i = 0; i < n; i++) await setDoc(doc(db, 'files', id, 'parts', String(i)), {d:b64(buf.subarray(i * PART, (i + 1) * PART))});
+        const meta = {name:f.name, type:f.type || '', size:f.size, parts:n, by:me.uid, at:Date.now()};
+        await setDoc(doc(db, 'files', id), meta); return {id, name:f.name, size:f.size, type:f.type || ''};
+      }
     };
     window.dispatchEvent(new CustomEvent('appmgr'));
   }
