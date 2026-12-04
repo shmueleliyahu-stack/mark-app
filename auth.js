@@ -113,7 +113,7 @@ async function start(){
         catch (e) {
           // a team member the manager added by email is approved with the role the manager chose
           let inv = null; try { const s2 = await getDoc(doc(db, 'invites', String(u.email || '').toLowerCase())); if (s2.exists()) inv = s2.data(); } catch (e2) {}
-          if (inv && inv.role) { await setDoc(ref, {email:u.email || '', name:u.displayName || inv.name || '', status:'approved', role:inv.role, at:serverTimestamp()}); d = {status:'approved', role:inv.role}; }
+          if (inv && inv.role) { await setDoc(ref, {email:u.email || '', name:inv.name || u.displayName || '', status:'approved', role:inv.role, at:serverTimestamp()}); d = {status:'approved', role:inv.role, name:inv.name || ''}; }
           else { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'pending', at:serverTimestamp()}); d = {status:'pending'}; }
         }
       }
@@ -122,8 +122,10 @@ async function start(){
       if (c && c.uid === u.uid && c.status === 'approved') { gate.hidden = true; return; }
       show(t('offline'), ['gCheck', 'gOut']); return;
     }
-    setCache({uid:u.uid, status:d.status, role:d.role || null, name:u.displayName || u.email || ''});
-    me = {uid:u.uid, name:u.displayName || u.email || '', role:d.role || null};
+    // the name shown on outputs is the one the manager keeps in users/{uid}; workers cannot change it
+    const nm = d.name || u.displayName || u.email || '';
+    setCache({uid:u.uid, status:d.status, role:d.role || null, name:nm});
+    me = {uid:u.uid, name:nm, role:d.role || null};
     if (d.status === 'approved') {
       projOps(d.role || 'technician'); watchProjects(); setUser(me.name, d.role || 'technician'); gate.hidden = true;
       try { await getDocs(collection(db, 'users')); isAdmin = true; } catch (e) { isAdmin = false; }
@@ -165,7 +167,7 @@ async function start(){
     window.APP_MGR = {
       watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
       addMember: m => setDoc(doc(db, 'invites', m.email.toLowerCase()), {name:m.name, role:m.role, by:me.uid, at:serverTimestamp()}),
-      updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), {role:p.role}),
+      updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), p.name ? {name:p.name} : {role:p.role}).then(() => { if (id === me.uid && p.name) { me.name = p.name; setUser(me.name, me.role); } }),
       delMember: id => inv(id) ? deleteDoc(doc(db, 'invites', inv(id))) : updateDoc(doc(db, 'users', id), {status:'blocked'}),
       setField: (id, p) => setDoc(doc(db, 'field', id), {...p, by:me.uid, updatedAt:Date.now()}, {merge:true}),
       addInst: x => addDoc(collection(db, 'instruments'), {...x, at:serverTimestamp()}),
