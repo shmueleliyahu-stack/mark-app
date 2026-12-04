@@ -537,7 +537,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v52 · 2026-12-04</p>
+        <p class="hint" style="text-align:center">v53 · 2026-12-04</p>
       </div>
     </div>
   </main>
@@ -1033,7 +1033,7 @@ $('plist').addEventListener('click', e => {
 $('bAddProj').onclick = () => { const n = $('npName').value.trim(); if (!n) return; addProject(n); proj = n; $('proj').value = n; station = ''; $('station').value = ''; $('npName').value = ''; remember(); fillLists(); draw(); };
 $('bAddSt').onclick = () => { const n = $('nsName').value.trim(); if (!n) return; if (!proj.trim()) { toast(t('needProject')); return; } addStation(proj, n); station = n; $('station').value = n; $('nsName').value = ''; remember(); fillLists(); draw(); };
 fillLists();
-function base(){ const f = v => v.trim().replace(/[\\/:*?"<>|]+/g, '-'); const parts = [f(proj), f(station)].filter(Boolean); return (parts.length ? parts.join('_') + '_' : '') + imgName; }
+function base(){ const f = v => v.trim().replace(/[\\/:*?"<>|]+/g, '-'), pj = f(proj), sn = f(station); return (pj ? pj + '__' : '') + (sn ? sn + '_' : '') + imgName; }
 $('bClearAll').onclick = () => { if (!marks.length) return; snap(); marks = []; selected = -1; if (list) list.idx = 0; sync(); draw(); $('sheet').hidden = true; toast(t('cleared')); };
 
 /* ---------- save and share ---------- */
@@ -1121,7 +1121,7 @@ function listXlsx(){
     ['xl/styles.xml', styles]
   ]);
 }
-function listName(){ const d = new Date(), p = x => String(x).padStart(2, '0'); return ([proj, station].map(v => v.trim().replace(/[\\/:*?"<>|]+/g, '-')).filter(Boolean).join('_') || t('fListDef')) + '_' + t('fList') + (fmt === 'moncalc' ? '_Moncalc' : '') + `_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`; }
+function listName(){ const d = new Date(), p = x => String(x).padStart(2, '0'); const pj = proj.trim().replace(/[\\/:*?"<>|]+/g, '-'), sn = station.trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pj ? pj + '__' + (sn ? sn + '_' : '') : sn ? sn + '_' : t('fListDef') + '_') + t('fList') + (fmt === 'moncalc' ? '_Moncalc' : '') + `_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`; }
 $('bXlsx').onclick = () => { if (!marks.length) { toast(t('noPoints')); return; } saveFile(listXlsx(), listName()).then(ok => { if (ok && survey && fmt === 'moncalc') setTimeout(matchToast, 2300); }); };
 $('bList').onclick = () => $('bXlsxShare').onclick();
 $('bXlsxShare').onclick = async () => {
@@ -1455,7 +1455,7 @@ function wlXlsxBlob(head, rowsIn, widthsIn, sheetName){
   ]);
 }
 function wlCsv(){ const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); return '﻿' + [WL_HEAD, ...wlRows()].map(r => r.map(q).join(',')).join('\r\n') + '\r\n'; }
-function wlFile(ext){ const d = new Date(), p = x => String(x).padStart(2, '0'); return [(wl.proj || proj).trim().replace(/[\\/:*?"<>|]+/g, '-'), 'Wireless', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`].filter(Boolean).join('_') + '.' + ext; }
+function wlFile(ext){ const d = new Date(), p = x => String(x).padStart(2, '0'), pj = (wl.proj || proj).trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pj ? pj + '__' : '') + ['Wireless', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`].join('_') + '.' + ext; }
 
 /* send: schema image + table (+ photos) through the phone's share sheet */
 // WhatsApp keeps only the text when a share mixes text with files or mixes file types, so share files only, one kind at a time
@@ -1665,7 +1665,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v52]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v53]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -1995,9 +1995,9 @@ async function seisReport(){
   const png = await new Promise(r => c.toBlob(r, 'image/png'));
   const head = ['Device', 'Latitude (WGS84)', 'Longitude (WGS84)', 'ITM E', 'ITM N', 'Accuracy (m)', 'Fixes', 'Altitude GPS (m)', 'Photos', 'Note', 'Installed', 'Located', 'Installer', 'Map'];
   const rows = L.map(x => [x.dev, fmtC(x.lat), fmtC(x.lon), x.itmE != null ? x.itmE.toFixed(2) : '', x.itmN != null ? x.itmN.toFixed(2) : '', x.acc.toFixed(1), x.n, x.alt != null ? x.alt.toFixed(1) : '', (x.photos || []).length, x.note || '', dtm(x.at || x.gpsAt), dtm(x.gpsAt), x.by || techName(), `https://maps.google.com/?q=${fmtC(x.lat)},${fmtC(x.lon)}`]);
-  const stamp = (wlFile('png').match(/\d{4}-\d{2}-\d{2}_\d{4}/) || [''])[0], base = [(seisD.proj || '').trim().replace(/[\\/:*?"<>|]+/g, '-'), 'Seismographs', stamp].filter(Boolean).join('_');
+  const stamp = (wlFile('png').match(/\d{4}-\d{2}-\d{2}_\d{4}/) || [''])[0], spj = (seisD.proj || '').trim().replace(/[\\/:*?"<>|]+/g, '-'), base = (spj ? spj + '__' : '') + ['Seismographs', stamp].filter(Boolean).join('_');
   const xb = wlXlsxBlob(head, rows, [12, 14, 14, 12, 12, 10, 7, 10, 7, 24, 14, 14, 14, 40], 'Seismographs');
-  const photos = []; L.forEach(x => (x.photos || []).forEach((b, k) => photos.push(new File([b], 'SEIS_' + x.dev.replace(/[^\w.-]+/g, '_') + ((x.photos.length > 1) ? '_' + (k + 1) : '') + '.jpg', {type:'image/jpeg'}))));
+  const photos = []; L.forEach(x => (x.photos || []).forEach((b, k) => photos.push(new File([b], (spj ? spj + '__' : '') + 'SEIS_' + x.dev.replace(/[^\w.-]+/g, '_') + ((x.photos.length > 1) ? '_' + (k + 1) : '') + '.jpg', {type:'image/jpeg'}))));
   seisFiles = {png:new File([png], base + '.png', {type:'image/png'}), xls:new File([xb], base + '.xlsx', {type:xb.type}), photos};
   $('seisReady').hidden = false;
 }
