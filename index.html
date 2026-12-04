@@ -244,6 +244,7 @@ label.ib{user-select:none;-webkit-user-select:none}
 .needG{display:grid;grid-template-columns:1fr 1fr;gap:8px}.needC{border:1.5px solid var(--line);border-radius:12px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:14px;text-align:center}.needC.on{border-color:#1e9e3a;background:rgba(30,158,58,.08)}.needC .kitIc{width:48px;height:48px;font-size:15px}.needQ{display:flex;align-items:center;gap:10px}.needQ button{width:42px;height:42px;padding:0;border-radius:50%;font-size:22px;line-height:1}.needQ b{min-width:30px;text-align:center;font-size:22px}.needL{display:grid;gap:6px;margin:8px 0}.needL div{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 8px}.needL span:nth-child(2){flex:1}.needL b{font-size:16px}.needL b.ok{color:#1e9e3a}.needL b.miss{color:#b42318}#okShort{display:grid;gap:6px;background:#fde8e7;color:#8a1c14}#okShort[hidden]{display:none}#okShort p{margin:0;font-weight:700}.tList .st.bad{color:#b42318;font-weight:700}.mShort{border-color:#f3b4ae;background:#fff5f4}.mShort h3{color:#b42318}.mShort div{display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:14px;border-top:1px solid #f3d2ce;padding:6px 0}
 .kitIc.ext{background:#7a3fc4}.kitIc.sg{background:#d97706}.kitIc.inc{background:#0e7490}.kitIc.tilt{background:#1d4ed8}.kitIc.seis{background:#4b5563}.needL .wm{width:36px;height:36px;padding:0;border-radius:50%;font-size:20px;line-height:1}.needL small{display:block;font-size:12px;color:#5d636d}
 .chip.st-mgr{background:#fde8e7;border-color:#e5484d;color:#b42318}.chip.st-self{background:#fff1e0;border-color:#f08c00;color:#a35200}#tfBox [data-tw][aria-pressed=true]::before{content:"✓ "}.chip.st-mgr[aria-pressed=true],.chip.st-self[aria-pressed=true]{background:#1e9e3a;border-color:#1e9e3a;color:#fff}.chip.st-mgr[aria-pressed=true]{box-shadow:0 0 0 3px #e5484d}.chip.st-self[aria-pressed=true]{box-shadow:0 0 0 3px #f08c00}.stLeg{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#5d636d;margin-top:4px}.stLeg i{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid #9aa1ab;margin-inline-end:4px;vertical-align:-1px}.stLeg i.m{background:#e5484d;border-color:#e5484d}.stLeg i.s{background:#f08c00;border-color:#f08c00}
+.scanFrame.lbl.tall{aspect-ratio:1.5/1}
 </style>
 
 <div id="home">
@@ -442,7 +443,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v39 · 2026-12-04</p>
+        <p class="hint" style="text-align:center">v40 · 2026-12-04</p>
       </div>
     </div>
   </main>
@@ -1412,7 +1413,7 @@ function parseCode(txt){
   m = s.match(/^LC\|([^|]+)\|?([^|]*)\|?([^|]*)/i);
   if (m) return {kind:'lc', serial:m[1].trim(), model:m[2].trim(), cap:m[3].trim()};
   const p = s.split(',').map(x => x.trim());
-  if (p.length >= 3 && /BEAM|AN-S|ACKCIO/i.test(s) && /^[0-9A-F]{4}$/i.test(p[p.length - 1])) return {kind:'node', node:p[p.length - 1].toUpperCase(), sn:p[0], model:p[1]};
+  if (p.length >= 3 && /BEAM|AN-S|ACKCIO/i.test(s) && /^[0-9A-F]{4}$/i.test(p[p.length - 1])) return {kind:/BEAM-TM|TILT/i.test(s) ? 'tilt' : 'node', node:p[p.length - 1].toUpperCase(), sn:p[0], model:p[1]}; // Ackcio: BEAM-TM is a tiltmeter, BEAM-AN a node
   m = s.match(/\b\d{2}[.,]\d{4,6}\b/); if (m) return {kind:'lc', serial:m[0].replace(',', '.'), model:'', cap:''};
   if (/^[0-9A-F]{4}$/i.test(s)) return {kind:'node', node:s.toUpperCase(), sn:'', model:''};
   return null;
@@ -1488,9 +1489,12 @@ function ocrPrep(img){
 /* serial NN.NNNNN (the dot is sometimes lost), plus model 110/180 and capacity 750 kN when legible */
 function idFromText(txt){
   const T = String(txt).replace(/[Oo](?=\d)/g, '0'), ctx = /MODBUS|YIELD/i.test(T);
+  // strain gauge (Geosense VWS embedment gauge): the serial is the lone 5-7 digit number on the label
+  if (!ctx && /bedment|VWS|strain|GEOSENSE|Gaug/i.test(T)) { const md = T.match(/VWS[\s-]*(\d{3,5})/i), n = (T.replace(/VWS[\s-]*\d+/gi, ' ').match(/(?:^|[^\d.,-])(\d{6,7})(?![\d.,])/g) || []).map(x => x.replace(/\D/g, '')); if (n.length) return {kind:'sg', node:n[0], sn:'', model:md ? 'VWS-' + md[1] : ''}; }
   const e = T.match(/(?:^|[^A-Z0-9])[I1l|][D0]\s*[:;.,]?\s*(\d{6,10})/i) || (ctx && T.match(/(?:^|\D)(\d{7,10})(?!\d)/));
   if (e) { const md = T.match(/\b(\d{4})\s+[I1l|][D0]\b/i); return {kind:'ext', node:e[1], sn:'', model:md ? md[1] : ''}; }
   if (ctx) return null;
+  if (/Tiltmet|BEAM-?TM/i.test(T)) { const h = (T.match(/\b[0-9A-FO]{4}\b/gi) || []).map(x => x.toUpperCase().replace(/O/g, '0')).filter(x => /[0-9]/.test(x) && !/^9XX$/.test(x)); const md = T.match(/RW\d{6,}-?\d*/i); if (h.length) return {kind:'tilt', node:h[h.length - 1], sn:md ? md[0].toUpperCase() : '', model:'BEAM-TM'}; }
   if (/SWARM|OMNID|Vibrat/i.test(txt)) { const z = String(txt).match(/(?:^|[^A-Z])([A-Z]{6})(?![A-Z])/g); const id = z && z.map(x => x.replace(/[^A-Z]/g, '')).find(x => !/SWARM|OMNID|VIBRAT/.test(x)); if (id) return {kind:'seis', node:id, sn:'', model:'SWARM'}; }
   return lcFromText(txt);
 }
@@ -1561,12 +1565,12 @@ function scanOpen(mode){
   $('scanList').innerHTML = ''; $('scanDone').textContent = t(mode === 'kit' || mode === 'inv' ? 'scanDone' : 'close');
   const v = $('scanV');
   $('scanOk').hidden = true; $('scanPhoto').hidden = true;
-  const lbl = mode !== 'node'; $('scanFrame').classList.toggle('lbl', lbl); $('scanFrameT').hidden = !lbl; $('scanFrameT').textContent = t('ocrFrame');
+  const lbl = mode !== 'node'; $('scanFrame').classList.toggle('lbl', lbl); $('scanFrame').classList.toggle('tall', mode === 'kit'); $('scanFrameT').hidden = !lbl; $('scanFrameT').textContent = t('ocrFrame');
   $('scanOcr').hidden = !lbl; $('scanCand').hidden = true; $('scanRead').textContent = lbl ? t('ocrLoading') : ''; $('scanTypeB').textContent = t('scanTypeB'); $('scanType').value = ''; $('scanType').placeholder = mode !== 'lc' ? '26.13103 / BA18' : '26.13103';
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v39]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v40]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -1620,7 +1624,9 @@ $('scanRetry').onclick = () => { const m = scanMode; clearTimeout(scanTimer); if
 $('scanType').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('scanTypeB').click(); });
 $('scanTypeB').onclick = () => {
   const v = $('scanType').value.trim(); if (!v) return;
-  const c = /^[0-9A-F]{4}$/i.test(v) ? {kind:'node', node:v.toUpperCase(), sn:'', model:''} : {kind:'lc', serial:v.replace(',', '.'), model:'', cap:''};
+  // typed id: 4 hex = node, 6 letters = seismograph, 6-7 digits = strain gauge, 8+ digits = extensometer, otherwise a load cell serial
+  const V = v.replace(/\s/g, ''), kitM = scanMode === 'kit';
+  const c = /^[0-9A-F]{4}$/i.test(V) ? {kind:'node', node:V.toUpperCase(), sn:'', model:''} : kitM && /^[A-Z]{6}$/i.test(V) ? {kind:'seis', node:V.toUpperCase(), sn:'', model:'SWARM'} : kitM && /^\d{6,7}$/.test(V) ? {kind:'sg', node:V, sn:'', model:''} : kitM && /^\d{8,10}$/.test(V) ? {kind:'ext', node:V, sn:'', model:''} : {kind:'lc', serial:v.replace(',', '.'), model:'', cap:''};
   $('scanType').value = ''; handleCode(c, 'manual', 'm:' + v + Date.now());
 };
 $('scanPhoto').onclick = () => $('scanFile').click();
@@ -1732,12 +1738,12 @@ function renderKit(m){
     ${lcs.length ? `<h3 class="kitH">${esc(t('hubLc'))} (${lcs.length})</h3>${lcs.map(row).join('')}` : ''}
     ${nodes.length ? `<h3 class="kitH">${esc(t('kitNodes'))} (${nodes.length})</h3>${nodes.map(row).join('')}` : ''}
     ${Object.keys(K_IC).filter(k => k !== 'lc' && k !== 'node').map(k => { const L = K.filter(x => x.kind === k); return L.length ? `<h3 class="kitH">${esc(kLb(k))} (${L.length})</h3>${L.map(row).join('')}` : ''; }).join('')}
-    <details class="wlSend"><summary>${esc(t('kitManualH'))}</summary><p class="hint">${esc(t('kitManualHint'))}</p><div class="row"><select class="fld" id="kmKind">${Object.keys(K_IC).filter(k => k === 'lc' || k === 'node' || k === 'ext' || k === 'seis').map(k => `<option value="${k}">${esc(kLb(k))}</option>`).join('')}</select><input class="fld ltr" id="kmVal" placeholder="26.16473 / BA18" autocomplete="off"><button class="ib" id="kmAdd">${esc(t('addB'))}</button></div></details>
+    <details class="wlSend"><summary>${esc(t('kitManualH'))}</summary><p class="hint">${esc(t('kitManualHint'))}</p><div class="row"><select class="fld" id="kmKind">${Object.keys(K_IC).filter(k => k === 'lc' || k === 'node' || k === 'ext' || k === 'seis' || k === 'tilt' || k === 'sg').map(k => `<option value="${k}">${esc(kLb(k))}</option>`).join('')}</select><input class="fld ltr" id="kmVal" placeholder="26.16473 / BA18" autocomplete="off"><button class="ib" id="kmAdd">${esc(t('addB'))}</button></div></details>
     <details class="wlSend"><summary>${esc(t('qrH'))}</summary><p class="hint">${esc(t('qrHint'))}</p><textarea id="qrList" class="fld ltr" rows="5" placeholder="26.16473&#10;26.13103"></textarea><div class="wl2"><input class="fld ltr" id="qrModel" value="110/180" placeholder="${esc(t('wlModel'))}"><input class="fld ltr" id="qrCap" value="750" placeholder="kN"></div><button class="ib" id="qrMake">${esc(t('qrMake'))}</button></details>`;
   kitTopBind(m);
   $('kitScan').onclick = () => scanOpen('kit');
   $('kitSend').onclick = () => askOk(kitSend, 'kit');
-  $('kmAdd').onclick = () => { const v = $('kmVal').value.trim(); if (!v) return; const kd = $('kmKind').value; if (kitAdd(kd === 'lc' ? {kind:'lc', serial:v} : {kind:kd, node:v.toUpperCase(), model:kd === 'seis' ? 'SWARM' : ''}, 'manual')) { toast(t('wlSaved')); renderKit(m); } };
+  $('kmAdd').onclick = () => { const v = $('kmVal').value.trim(); if (!v) return; const kd = $('kmKind').value; if (kitAdd(kd === 'lc' ? {kind:'lc', serial:v} : {kind:kd, node:v.toUpperCase(), model:kd === 'seis' ? 'SWARM' : kd === 'tilt' ? 'BEAM-TM' : ''}, 'manual')) { toast(t('wlSaved')); renderKit(m); } };
   $('qrMake').onclick = qrSheet;
   ['kmVal', 'qrList', 'qrModel', 'qrCap'].forEach(id => $(id).addEventListener('keydown', e => e.stopPropagation()));
   const instS = new Set(wl.items.map(i => normId(i.serial)));
@@ -1959,7 +1965,7 @@ $('mgrMain').addEventListener('change', e => {
 });
 let tfOpen = true, tfDirty = false, tfFile = null, tfNeed = {};
 /* equipment by type and quantity: the manager sets how many of each, the worker scans them before leaving */
-const NEED_KINDS = [['lc', 'LC', 'hubLc'], ['node', 'N', 'kitNodes'], ['ext', 'EX', 'hubExt', 2], ['sg', 'SG', 'hubSg', 1], ['inc', 'IN', 'hubInc', 1], ['tilt', 'TM', 'hubTilt', 1], ['seis', 'SM', 'hubSeis', 2]];
+const NEED_KINDS = [['lc', 'LC', 'hubLc'], ['node', 'N', 'kitNodes'], ['ext', 'EX', 'hubExt', 2], ['sg', 'SG', 'hubSg', 2], ['inc', 'IN', 'hubInc', 1], ['tilt', 'TM', 'hubTilt', 2], ['seis', 'SM', 'hubSeis', 2]];
 // ext and seis can also be scanned; the +/- stays for items without a readable label
 const isManK = k => NEED_KINDS.some(x => x[0] === k && x[3]);
 // scanned items of a kind count too, so label scanning for these types can be added later without changing tasks
