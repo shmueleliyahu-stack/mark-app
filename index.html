@@ -537,7 +537,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v59 · 2026-12-05</p>
+        <p class="hint" style="text-align:center">v62 · 2026-12-05</p>
       </div>
     </div>
   </main>
@@ -1665,7 +1665,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v59]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v62]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2072,7 +2072,8 @@ function nextDue(s){ if (s.reqAt && (!s.lastAt || s.reqAt > s.lastAt)) return so
 const TRAVEL_UNK = 15, NEAR_MIN = 10, LATE_W = 20;
 const hasGeo = s => !!s && s.lat != null && isFinite(s.lat) && isFinite(s.lon);
 function hav(a, b){ const r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); }
-function travelMin(a, b){ if (!a || !b) return 0; if (!hasGeo(a) || !hasGeo(b)) return TRAVEL_UNK; const km = hav(a, b); return km < 0.4 ? Math.round(km * 1000 / 70) : Math.round(8 + km * 1.3 / 35 * 60); }
+/* samuel 5.12: no travel inside a project, and none when a location is missing */
+function travelMin(a, b){ if (!a || !b || (a.project || '') === (b.project || '')) return 0; if (!hasGeo(a) || !hasGeo(b)) return 0; const km = hav(a, b); return km < 0.4 ? Math.round(km * 1000 / 70) : Math.round(8 + km * 1.3 / 35 * 60); }
 /* plan: walk day by day. Start with the most overdue station, then keep going to the closest due one (being late pulls a station forward),
    inside the project's daily limit and an 8 h day counting travel; Saturday off. Stations of a project the surveyor is already in that day, or a short hop from the route, are done early. */
 function survPlan(L, days){
