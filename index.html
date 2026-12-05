@@ -265,7 +265,7 @@ label.ib{user-select:none;-webkit-user-select:none}
 #pnForm{position:fixed;inset:0;z-index:62;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}#pnForm[hidden]{display:none}#pnForm .wlBox{width:100%;max-height:92vh;overflow:auto}
 .pnCols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pnC{display:grid;gap:2px;text-align:start;padding:10px;border-radius:12px;border:2px solid transparent;font:inherit;cursor:pointer}.pnC small{font-size:12px;opacity:.85}
 .pnC.or{background:#ffe3c2;color:#6b3a00}.pnC.rd{background:#ffd6d6;color:#7a0b0b}.pnC[aria-pressed=true]{border-color:#111}
-.wkC.ot b{color:#b3261e;font-size:11px}.wkC.or{background:#ffe3c2;border-radius:4px;padding:2px 4px}.pnH{margin:14px 0 6px;font-size:16px}.pnRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid #ccc;border-inline-start:8px solid;border-radius:8px;padding:8px;margin-bottom:6px}
+.wkSt{margin:2px 0 0;padding-inline-start:16px;font-size:11px}.wkSt li{padding:1px 0;border-bottom:1px solid #ddd}.wkSt li:last-child{border-bottom:0}.wkC.ot b{color:#b3261e;font-size:11px}.wkC.or{background:#ffe3c2;border-radius:4px;padding:2px 4px}.pnH{margin:14px 0 6px;font-size:16px}.pnRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid #ccc;border-inline-start:8px solid;border-radius:8px;padding:8px;margin-bottom:6px}
 .pnRow.or{border-inline-start-color:#f08c00;background:#fff4e6}.pnRow.rd{border-inline-start-color:#d62828;background:#ffecec}.pnTxt{flex:1;min-width:180px}.pnTxt small{display:block;color:#444}.pnActs{display:flex;gap:6px}.pnWho{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
 .pnCard{border-inline-start:6px solid #f08c00}#wkAdd{white-space:nowrap}
 .wkScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.wkC.or,.pnRow{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -537,7 +537,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v63 · 2026-12-05</p>
+        <p class="hint" style="text-align:center">v64 · 2026-12-05</p>
       </div>
     </div>
   </main>
@@ -1665,7 +1665,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v63]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v64]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2253,7 +2253,7 @@ function wkData(off){
 }
 function wkRender(){
   const D = wkData(wkOff), t0 = sod(Date.now()), dd = ms => { const d = new Date(ms); return p2m(d.getDate()) + '.' + p2m(d.getMonth() + 1); };
-  const cell = c => c.map(x => `<div class="wkC${x.cls ? ' ' + x.cls : ''}"><b dir="auto">${esc(x.p)}</b>${x.sub ? `<small dir="auto">${esc(x.sub)}</small>` : ''}${x.st ? `<small dir="auto">${esc(t('wkSt', {n:x.st.length}))}: ${esc(x.st.join(', '))}</small>` : ''}</div>`).join('') || '<span class="wkE">—</span>';
+  const cell = c => c.map(x => `<div class="wkC${x.cls ? ' ' + x.cls : ''}"><b dir="auto">${esc(x.p)}</b>${x.sub ? `<small dir="auto">${esc(x.sub)}</small>` : ''}${x.st ? `<small>${esc(t('wkSt', {n:x.st.length}))}:</small><ol class="wkSt">${x.st.map(n => `<li dir="auto">${esc(n)}</li>`).join('')}</ol>` : ''}</div>`).join('') || '<span class="wkE">—</span>';
   const y = new Date(D.days[D.days.length - 1]).getFullYear();
   $('wkSheet').innerHTML = `<h2>${esc(t('wkTitle'))} · <span dir="ltr">${dd(D.days[0])}–${dd(D.days[D.days.length - 1])}.${y}</span></h2><p class="wkMeta">${esc(t('wkMade', {d:dtm(Date.now())}))}</p>
     <div class="wkScroll"><table class="wkT"><thead><tr><th>${esc(t('wkWho'))}</th>${D.days.map(d => `<th class="${d === t0 ? 'tdy' : ''}">${esc(dName(d))}</th>`).join('')}</tr></thead>
