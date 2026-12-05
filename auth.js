@@ -66,7 +66,7 @@ async function start(){
     return;
   }
   const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app), db = fb.fs.getFirestore(app);
-  const {doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove} = fb.fs;
+  const {doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove, query, where} = fb.fs;
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
@@ -151,7 +151,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
-  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -203,6 +203,15 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     // office (vehicles, certifications): managers only
     unsubM.push(onSnapshot(collection(db, 'office'), s => { window.APP_OFFICE_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appoffice')); }, () => {}));
+    // suggestions for improving the app: the owner reads them all (the rules let only the owner list the whole collection); other managers read their own
+    const idPub = s => { window.APP_IDEAS_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appideas')); };
+    let unsubI = onSnapshot(collection(db, 'ideas'), s => { window.APP_IDEAS_ALL = true; idPub(s); }, () => { window.APP_IDEAS_ALL = false; unsubI = onSnapshot(query(collection(db, 'ideas'), where('by', '==', me.uid)), idPub, () => {}); });
+    unsubM.push(() => unsubI && unsubI());
+    window.APP_IDEAS = {
+      add: d => addDoc(collection(db, 'ideas'), {...d, by:me.uid, byName:me.name || '', at:Date.now(), status:'new'}),
+      upd: (id, d) => updateDoc(doc(db, 'ideas', id), d),
+      del: id => deleteDoc(doc(db, 'ideas', id))
+    };
     window.APP_OFFICE = {
       add: d => addDoc(collection(db, 'office'), {...d, by:me.uid, at:Date.now()}),
       upd: (id, d) => updateDoc(doc(db, 'office', id), d),

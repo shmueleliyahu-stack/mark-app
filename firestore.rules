@@ -67,6 +67,12 @@ service cloud.firestore {
     match /office/{id} {
       allow read, write: if manager();
     }
+    // suggestions for improving the app: managers send them and read their own; the owner reads them all, sets a status and replies
+    match /ideas/{id} {
+      allow read: if owner() || (manager() && resource.data.by == request.auth.uid);
+      allow create: if manager() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'new';
+      allow update, delete: if owner();
+    }
     // survey stations: surveyors add them, mark them measured and record their location; frequency, time and assignment are the manager's
     match /stations/{id} {
       allow read: if approved() || owner();
