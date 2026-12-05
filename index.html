@@ -537,7 +537,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v54 · 2026-12-04</p>
+        <p class="hint" style="text-align:center">v52 · 2026-12-04</p>
       </div>
     </div>
   </main>
@@ -1033,7 +1033,7 @@ $('plist').addEventListener('click', e => {
 $('bAddProj').onclick = () => { const n = $('npName').value.trim(); if (!n) return; addProject(n); proj = n; $('proj').value = n; station = ''; $('station').value = ''; $('npName').value = ''; remember(); fillLists(); draw(); };
 $('bAddSt').onclick = () => { const n = $('nsName').value.trim(); if (!n) return; if (!proj.trim()) { toast(t('needProject')); return; } addStation(proj, n); station = n; $('station').value = n; $('nsName').value = ''; remember(); fillLists(); draw(); };
 fillLists();
-function base(){ const f = v => v.trim().replace(/[\\/:*?"<>|]+/g, '-'), pj = f(proj), sn = f(station); return (pj ? pj + '__' : '') + (sn ? sn + '_' : '') + imgName; }
+function base(){ const f = v => v.trim().replace(/[\\/:*?"<>|]+/g, '-'); const parts = [f(proj), f(station)].filter(Boolean); return (parts.length ? parts.join('_') + '_' : '') + imgName; }
 $('bClearAll').onclick = () => { if (!marks.length) return; snap(); marks = []; selected = -1; if (list) list.idx = 0; sync(); draw(); $('sheet').hidden = true; toast(t('cleared')); };
 
 /* ---------- save and share ---------- */
@@ -1057,7 +1057,9 @@ $('bSave').onclick = async () => { if (!img) return; selected = -1; draw(); cons
 $('bShare').onclick = async () => {
   if (!img) return; selected = -1; draw();
   const b = await render('image/jpeg', .92), name = base() + '.jpg', file = new File([b], name, {type:'image/jpeg'});
-  if (await shareFiles([[file]], {pdf:true})) return;
+  try {
+    if (navigator.canShare && navigator.canShare({files:[file]})) { await navigator.share({files:[file]}); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
   if (await saveFile(b, name)) toast(t('shareFallback'));
 };
 $('bSaveJson').onclick = () => {
@@ -1119,7 +1121,7 @@ function listXlsx(){
     ['xl/styles.xml', styles]
   ]);
 }
-function listName(){ const d = new Date(), p = x => String(x).padStart(2, '0'); const pj = proj.trim().replace(/[\\/:*?"<>|]+/g, '-'), sn = station.trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pj ? pj + '__' + (sn ? sn + '_' : '') : sn ? sn + '_' : t('fListDef') + '_') + t('fList') + (fmt === 'moncalc' ? '_Moncalc' : '') + `_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`; }
+function listName(){ const d = new Date(), p = x => String(x).padStart(2, '0'); return ([proj, station].map(v => v.trim().replace(/[\\/:*?"<>|]+/g, '-')).filter(Boolean).join('_') || t('fListDef')) + '_' + t('fList') + (fmt === 'moncalc' ? '_Moncalc' : '') + `_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.xlsx`; }
 $('bXlsx').onclick = () => { if (!marks.length) { toast(t('noPoints')); return; } saveFile(listXlsx(), listName()).then(ok => { if (ok && survey && fmt === 'moncalc') setTimeout(matchToast, 2300); }); };
 $('bList').onclick = () => $('bXlsxShare').onclick();
 $('bXlsxShare').onclick = async () => {
@@ -1453,39 +1455,11 @@ function wlXlsxBlob(head, rowsIn, widthsIn, sheetName){
   ]);
 }
 function wlCsv(){ const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); return '﻿' + [WL_HEAD, ...wlRows()].map(r => r.map(q).join(',')).join('\r\n') + '\r\n'; }
-function wlFile(ext){ const d = new Date(), p = x => String(x).padStart(2, '0'), pj = (wl.proj || proj).trim().replace(/[\\/:*?"<>|]+/g, '-'); return (pj ? pj + '__' : '') + ['Wireless', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`].join('_') + '.' + ext; }
+function wlFile(ext){ const d = new Date(), p = x => String(x).padStart(2, '0'); return [(wl.proj || proj).trim().replace(/[\\/:*?"<>|]+/g, '-'), 'Wireless', `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`].filter(Boolean).join('_') + '.' + ext; }
 
 /* send: schema image + table (+ photos) through the phone's share sheet */
 // WhatsApp keeps only the text when a share mixes text with files or mixes file types, so share files only, one kind at a time
-/* WhatsApp renames photos sent as photos, so the pictures of one share go out as one PDF document named after the project; it keeps its name */
-async function imgsToPdf(files, name){
-  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
-  const put = x => { const u = typeof x === 'string' ? enc.encode(x) : x; parts.push(u); len += u.length; };
-  const pages = [];
-  for (const f of files) {
-    const bmp = await createImageBitmap(f), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)), w = Math.round(bmp.width * k), h = Math.round(bmp.height * k), cap = Math.max(28, Math.round(w / 40));
-    const c = document.createElement('canvas'); c.width = w; c.height = h + cap + 12; const g = c.getContext('2d');
-    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, cap + 12, w, h); bmp.close && bmp.close();
-    g.fillStyle = '#222'; g.font = `600 ${Math.round(cap * .7)}px Arial, sans-serif`; g.textBaseline = 'middle'; g.direction = 'ltr'; g.fillText(f.name.replace(/\.\w+$/, ''), 10, (cap + 12) / 2);
-    const jb = await new Promise(r => c.toBlob(r, 'image/jpeg', .85)); pages.push({w:c.width, h:c.height, d:new Uint8Array(await jb.arrayBuffer())});
-  }
-  const n = pages.length, obj = (i, body) => { offs[i] = len; put(`${i} 0 obj\n`); body(); put('\nendobj\n'); };
-  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
-  obj(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => put(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`));
-  pages.forEach((pg, i) => { const o = 3 + i * 3, pw = 595, ph = Math.round(595 * pg.h / pg.w), cs = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
-    obj(o, () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 ${o + 2} 0 R >> >> /Contents ${o + 1} 0 R >>`));
-    obj(o + 1, () => put(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
-    obj(o + 2, () => { put(`<< /Type /XObject /Subtype /Image /Width ${pg.w} /Height ${pg.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.d.length} >>\nstream\n`); put(pg.d); put('\nendstream'); });
-  });
-  const xo = len, cnt = 3 + n * 3; put(`xref\n0 ${cnt}\n0000000000 65535 f \n`); for (let i = 1; i < cnt; i++) put(String(offs[i]).padStart(10, '0') + ' 00000 n \n');
-  put(`trailer\n<< /Size ${cnt} /Root 1 0 R >>\nstartxref\n${xo}\n%%EOF\n`);
-  return new File(parts, name, {type:'application/pdf'});
-}
-const isImgF = f => /^image\/(png|jpe?g)$/.test(f.type);
-async function pdfSet(files){ const I = files.filter(isImgF); if (!I.length) return files; try { const pdf = await imgsToPdf(I, I[0].name.replace(/\.\w+$/, '') + '.pdf'); return [pdf, ...files.filter(f => !isImgF(f))]; } catch (e) { console.warn('pdf', e); return files; } }
-async function shareFiles(sets, o){
-  if (o && o.pdf) { const P = []; for (const f of sets) P.push(await pdfSet(f)); sets = [P[0], ...sets]; }
+async function shareFiles(sets){
   for (const files of sets) {
     try { if (navigator.canShare && navigator.canShare({files})) { await navigator.share({files}); return true; } } catch (e) { if (e && e.name === 'AbortError') return true; }
   }
@@ -1495,7 +1469,7 @@ async function wlShare(){
   if (!wl.items.length) { toast(t('noPoints')); return; }
   const pb = await schemaBlob(), png = new File([pb], wlFile('png'), {type:'image/png'});
   const photos = []; sorted().forEach(it => [['lcPhoto', 'LC'], ['nodePhoto', 'NODE'], ['sitePhoto', 'SITE']].forEach(([k, s]) => { if (it[k]) photos.push(new File([it[k]], `${s}_${(it.serial || it.node || it.id).replace(/[^\w.-]+/g, '_')}.jpg`, {type:'image/jpeg'})); }));
-  if (await shareFiles([[png, ...photos], [png]], {pdf:true})) return;
+  if (await shareFiles([[png, ...photos], [png]])) return;
   if (await saveFile(pb, png.name)) toast(t('shareFallback'));
 }
 async function wlShareTable(){
@@ -1691,7 +1665,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v54]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v52]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -1877,9 +1851,9 @@ async function kitSend(){
   const st = sendTask(), miss = taskShort(st);
   if (Object.keys(miss).length) kit().shorts = [...(kit().shorts || []), {id:uid(), task:st.id, project:st.project || wl.proj || '', miss, at:Date.now()}].slice(-10);
   kit().sentAt = Date.now(); kit().sentBy = (wl.ok && wl.ok.name) || techName(); if (st) kit().doneTasks = [...new Set([...(kit().doneTasks || []), st.id])]; kit().task = ''; wlSave(); renderKit($('wlMain')); taskBadge();
-  if (await shareFiles([[f]], {pdf:true})) return; if (await saveFile(b, f.name)) toast(t('shareFallback'));
+  if (await shareFiles([[f]])) return; if (await saveFile(b, f.name)) toast(t('shareFallback'));
 }
-async function repShare(){ const b = await reportBlob(), f = new File([b], wlFile('png').replace('Wireless', 'Install_report'), {type:'image/png'}); if (await shareFiles([[f]], {pdf:true})) return; if (await saveFile(b, f.name)) toast(t('shareFallback')); }
+async function repShare(){ const b = await reportBlob(), f = new File([b], wlFile('png').replace('Wireless', 'Install_report'), {type:'image/png'}); if (await shareFiles([[f]])) return; if (await saveFile(b, f.name)) toast(t('shareFallback')); }
 async function repTable(){ const xb = wlXlsxBlob(REP_HEAD, reportRows(), [11, 14, 11, 9, 11, 11, 18, 11, 14, 30, 10], 'Report'), name = wlFile('xlsx').replace('Wireless', 'Install_report'); const x = new File([xb], name, {type:xb.type}); const q = v => /[",\n]/.test(v) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v); const csv = new File(['﻿' + [REP_HEAD, ...reportRows()].map(r => r.map(q).join(',')).join('\r\n')], name.replace('.xlsx', '.csv'), {type:'text/csv'}); if (await shareFiles([[x], [csv]])) return; if (await saveFile(xb, name)) toast(t('xlsxFallback')); }
 /* QR stickers for load cells (print once, stick on the cell, scan forever) */
 let qrP = null;
@@ -2021,15 +1995,15 @@ async function seisReport(){
   const png = await new Promise(r => c.toBlob(r, 'image/png'));
   const head = ['Device', 'Latitude (WGS84)', 'Longitude (WGS84)', 'ITM E', 'ITM N', 'Accuracy (m)', 'Fixes', 'Altitude GPS (m)', 'Photos', 'Note', 'Installed', 'Located', 'Installer', 'Map'];
   const rows = L.map(x => [x.dev, fmtC(x.lat), fmtC(x.lon), x.itmE != null ? x.itmE.toFixed(2) : '', x.itmN != null ? x.itmN.toFixed(2) : '', x.acc.toFixed(1), x.n, x.alt != null ? x.alt.toFixed(1) : '', (x.photos || []).length, x.note || '', dtm(x.at || x.gpsAt), dtm(x.gpsAt), x.by || techName(), `https://maps.google.com/?q=${fmtC(x.lat)},${fmtC(x.lon)}`]);
-  const stamp = (wlFile('png').match(/\d{4}-\d{2}-\d{2}_\d{4}/) || [''])[0], spj = (seisD.proj || '').trim().replace(/[\\/:*?"<>|]+/g, '-'), base = (spj ? spj + '__' : '') + ['Seismographs', stamp].filter(Boolean).join('_');
+  const stamp = (wlFile('png').match(/\d{4}-\d{2}-\d{2}_\d{4}/) || [''])[0], base = [(seisD.proj || '').trim().replace(/[\\/:*?"<>|]+/g, '-'), 'Seismographs', stamp].filter(Boolean).join('_');
   const xb = wlXlsxBlob(head, rows, [12, 14, 14, 12, 12, 10, 7, 10, 7, 24, 14, 14, 14, 40], 'Seismographs');
-  const photos = []; L.forEach(x => (x.photos || []).forEach((b, k) => photos.push(new File([b], (spj ? spj + '__' : '') + 'SEIS_' + x.dev.replace(/[^\w.-]+/g, '_') + ((x.photos.length > 1) ? '_' + (k + 1) : '') + '.jpg', {type:'image/jpeg'}))));
+  const photos = []; L.forEach(x => (x.photos || []).forEach((b, k) => photos.push(new File([b], 'SEIS_' + x.dev.replace(/[^\w.-]+/g, '_') + ((x.photos.length > 1) ? '_' + (k + 1) : '') + '.jpg', {type:'image/jpeg'}))));
   seisFiles = {png:new File([png], base + '.png', {type:'image/png'}), xls:new File([xb], base + '.xlsx', {type:xb.type}), photos};
   $('seisReady').hidden = false;
 }
 let seisFiles = null;
 $('srX').onclick = () => { $('seisReady').hidden = true; };
-$('srImg').onclick = async () => { const F = seisFiles; if (!F) return; if (await shareFiles([[F.png, ...F.photos], [F.png]], {pdf:true})) return; for (const f of [F.png, ...F.photos]) await saveFile(f, f.name); toast(t('shareFallback')); };
+$('srImg').onclick = async () => { const F = seisFiles; if (!F) return; if (await shareFiles([[F.png, ...F.photos], [F.png]])) return; for (const f of [F.png, ...F.photos]) await saveFile(f, f.name); toast(t('shareFallback')); };
 $('srXls').onclick = async () => { const F = seisFiles; if (!F) return; if (await shareFiles([[F.xls]])) return; if (await saveFile(F.xls, F.xls.name)) toast(t('xlsxFallback')); };
 $('srSave').onclick = async () => { const F = seisFiles; if (!F) return; for (const f of [F.png, F.xls, ...F.photos]) await saveFile(f, f.name); toast(t('shareFallback')); };
 $('seisSend').onclick = seisReport;
