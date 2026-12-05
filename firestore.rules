@@ -63,6 +63,10 @@ service cloud.firestore {
     match /poolMgr/{id} {
       allow read, write: if manager();
     }
+    // office: vehicles and certifications, managers only
+    match /office/{id} {
+      allow read, write: if manager();
+    }
     // survey stations: surveyors add them, mark them measured and record their location; frequency, time and assignment are the manager's
     match /stations/{id} {
       allow read: if approved() || owner();

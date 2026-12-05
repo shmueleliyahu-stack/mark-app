@@ -151,7 +151,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
-  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -201,6 +201,13 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'poolMgr'), s => { st.poolR = s.docs.map(x => ({...x.data(), id:x.id, color:'red'})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
+    // office (vehicles, certifications): managers only
+    unsubM.push(onSnapshot(collection(db, 'office'), s => { window.APP_OFFICE_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appoffice')); }, () => {}));
+    window.APP_OFFICE = {
+      add: d => addDoc(collection(db, 'office'), {...d, by:me.uid, at:Date.now()}),
+      upd: (id, d) => updateDoc(doc(db, 'office', id), d),
+      del: id => deleteDoc(doc(db, 'office', id))
+    };
     const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
     window.APP_MGR = {
       watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
