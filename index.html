@@ -607,7 +607,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v74 · 2026-12-05</p>
+        <p class="hint" style="text-align:center">v75 · 2026-12-05</p>
       </div>
     </div>
   </main>
@@ -1735,7 +1735,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v74]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v75]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2843,7 +2843,7 @@ function kitTop(){
       ${cur ? '' : `<button type="button" class="ib main" data-tstart>${esc(t('taskStart'))}</button>`}</section>`; };
   const inv = lock ? [] : crewInvites();
   const invCard = c => `<section class="wlSend taskCard crewInv" data-inv="${esc(c.id)}"><h3>${esc(t('crewInvH', {n:c.name}))}</h3><p class="hint">${esc([c.project && t('mgrProj') + ': ' + c.project, t('kitCrew') + ': ' + [c.name, ...(c.crew || []).filter(n => n !== myName())].join(', ')].filter(Boolean).join(' · '))}</p><div class="row"><button type="button" class="ib main" data-ijoin>${esc(t('crewJoin'))}</button><button type="button" class="ib" data-ino>${esc(t('crewNo'))}</button></div></section>`;
-  return `${inv.map(invCard).join('')}${T.map(task).join('')}${lock ? '' : poolCards()}<section class="wlSend kitWho"><label class="wlL"><span>${esc(t('mgrProj'))}</span>${lock ? `<p class="hint">${esc(t('taskLocked'))}</p>` : ''}<select class="fld" id="kitProj"${dis}>${[['', t('noName')], ...P.map(n => [n, n])].map(([v, l]) => `<option value="${esc(v)}"${v === (wl.proj || '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+  return `${inv.map(invCard).join('')}${T.map(task).join('')}<section class="wlSend kitWho"><label class="wlL"><span>${esc(t('mgrProj'))}</span>${lock ? `<p class="hint">${esc(t('taskLocked'))}</p>` : ''}<select class="fld" id="kitProj"${dis}>${[['', t('noName')], ...P.map(n => [n, n])].map(([v, l]) => `<option value="${esc(v)}"${v === (wl.proj || '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <div class="wlL"><span>${esc(t('kitCrew'))}</span>${C.length ? `<div class="crew">${C.map(n => `<button type="button" class="chip" data-crew="${esc(n)}" aria-pressed="${crew.includes(n)}"${dis}>${esc(n)}</button>`).join('')}</div>` : `<p class="hint">${esc(t('kitCrewNone'))}</p>`}</div></section>`;
 }
 async function planOpen(id, name, type){
