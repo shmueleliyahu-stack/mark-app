@@ -1,14 +1,15 @@
 rules_version = '2';
 // Paste into Firebase console > Firestore Database > Rules, and replace OWNER_EMAIL with the owner's Gmail address.
+// Only verified emails count (Google accounts always are; email+password accounts after tapping the link in the verification email).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
-    function owner() { return signedIn() && request.auth.token.email == "OWNER_EMAIL"; }
+    function owner() { return signedIn() && request.auth.token.email == "OWNER_EMAIL" && request.auth.token.email_verified == true; }
     function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
     function manager() { return owner() || (signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved' && me().role == 'manager'); }
     function approved() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && me().status == 'approved'; }
     function editor() { return owner() || (approved() && me().role in ['manager', 'surveyor']); }
-    function invited() { return signedIn() && request.auth.token.email != null && exists(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())); }
+    function invited() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true && exists(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())); }
     function invite() { return get(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())).data; }
     match /projects/{pid} {
       allow read: if owner() || approved();
@@ -24,7 +25,7 @@ service cloud.firestore {
     }
     // team members the manager added by email: approved automatically on first sign-in
     match /invites/{email} {
-      allow get: if signedIn() && request.auth.token.email.lower() == email;
+      allow get: if signedIn() && request.auth.token.email_verified == true && request.auth.token.email.lower() == email;
       allow read, write: if manager();
     }
     // what each person has taken and where they are going (manager board)
