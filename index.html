@@ -537,7 +537,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v56 · 2026-12-05</p>
+        <p class="hint" style="text-align:center">v57 · 2026-12-05</p>
       </div>
     </div>
   </main>
@@ -1665,7 +1665,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v56]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v57]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2074,25 +2074,25 @@ function travelMin(a, b){ if (!a || !b) return 0; if (!hasGeo(a) || !hasGeo(b)) 
 /* plan: walk day by day. Start with the most overdue station, then keep going to the closest due one (being late pulls a station forward),
    inside the project's daily limit and an 8 h day counting travel; Saturday off. Stations of a project the surveyor is already in that day, or a short hop from the route, are done early. */
 function survPlan(L, days){
-  const t0 = sod(Date.now()), sim = L.map(s => ({s, due:nextDue(s), iv:+s.freq || 0})), out = [];
+  const t0 = sod(Date.now()), sim = L.map(s => ({s, due:nextDue(s), iv:+s.freq || 0, last:s.lastAt ? sod(s.lastAt) : null})), out = [];
   for (let k = 0; k < days; k++) {
     const d = t0 + k * DAY, day = {d, items:[], min:0, tr:0, off:new Date(d).getDay() === 6}; out.push(day); if (day.off) continue;
     const perP = {}, got = new Set(); let here = null, n0 = 0;
     if (!k) L.filter(s => s.lastAt && s.lastAt >= t0).sort((a, b) => a.lastAt - b.lastAt).forEach(s => { const p = s.project || ''; perP[p] = (perP[p] || 0) + 1; day.min += +s.minutes || 0; n0++; here = s; });
-    const fits = (x, tr) => { const p = x.s.project || '', cap = capOf(p); if (cap && (perP[p] || 0) >= cap) return false; return !(day.items.length || n0) || day.min + day.tr + tr + (+x.s.minutes || 0) <= DAY_MIN; };
-    const take = (x, tr, ahead) => { const p = x.s.project || ''; perP[p] = (perP[p] || 0) + 1; day.min += +x.s.minutes || 0; day.tr += tr; day.items.push({s:x.s, late:Math.max(0, Math.round((d - x.due) / DAY)), tr, ahead}); x.due = x.iv ? d + x.iv * DAY : Infinity; here = x.s; got.add(x); };
+    const fits = (x, tr, noCap) => { const p = x.s.project || '', cap = capOf(p); if (!noCap && cap && (perP[p] || 0) >= cap) return false; return !(day.items.length || n0) || day.min + day.tr + tr + (+x.s.minutes || 0) <= DAY_MIN; };
+    const take = (x, tr, ahead) => { const p = x.s.project || ''; perP[p] = (perP[p] || 0) + 1; day.min += +x.s.minutes || 0; day.tr += tr; day.items.push({s:x.s, late:Math.max(0, Math.round((d - x.due) / DAY)), tr, ahead}); x.due = x.iv ? d + x.iv * DAY : Infinity; x.last = d; x.moved = true; here = x.s; got.add(x); };
     const dueLeft = () => { const n = {}; let m = 0; sim.forEach(x => { if (!got.has(x) && x.due <= d) { const p = x.s.project || ''; n[p] = (n[p] || 0) + 1; m += +x.s.minutes || 0; } }); return {n, m}; };
     for (;;) {
       let best = null, bs = Infinity, btr = 0, ahead = false; const left = dueLeft();
       sim.forEach(x => { if (got.has(x)) return; const tr = here ? travelMin(here, x.s) : 0;
         if (x.due <= d) { if (!fits(x, tr)) return; const sc = tr - LATE_W * (d - x.due) / DAY + (x.iv || 99) * 0.01; if (sc < bs) { bs = sc; best = x; btr = tr; ahead = false; } return; }
         // early, if there is still room after everything that is due and the project's daily limit allows:
-        // a station of a project the surveyor is already in that day (due within the next 3 days, or sooner for short intervals),
+        // a station of a project the surveyor is already in that day (any time in its next cycle, not measured in the last third of its interval; the daily limit does not stop this),
         // or a station a short hop from where the surveyor is (due within 2 days). Daily stations never move.
-        const p = x.s.project || '', sameP = (perP[p] || 0) > 0 && x.iv >= 2 && x.due <= d + Math.min(3, x.iv - 1) * DAY;
+        const p = x.s.project || '', sameP = (perP[p] || 0) > 0 && x.iv >= 2 && (x.moved ? x.due <= d + DAY : x.due <= d + (x.iv - 1) * DAY && !(x.last != null && d - x.last < Math.max(1, Math.floor(x.iv / 3)) * DAY));
         const near = here && hasGeo(here) && hasGeo(x.s) && x.iv >= 2 && x.due <= d + 2 * DAY && tr <= NEAR_MIN;
-        if (!(sameP || near) || !fits(x, tr)) return;
-        const cap = capOf(p); if (cap && (perP[p] || 0) + (left.n[p] || 0) >= cap) return; if (day.min + day.tr + tr + (+x.s.minutes || 0) + left.m > DAY_MIN) return;
+        if (!(sameP || near) || !fits(x, tr, sameP)) return;
+        const cap = capOf(p); if (!sameP && cap && (perP[p] || 0) + (left.n[p] || 0) >= cap) return; if (day.min + day.tr + tr + (+x.s.minutes || 0) + left.m > DAY_MIN) return;
         const sc = tr + 5 + (sameP ? 0 : 30) + (x.due - d) / DAY; if (sc < bs) { bs = sc; best = x; btr = tr; ahead = sameP ? 'p' : true; } });
       if (!best) break; take(best, btr, ahead);
     }
