@@ -265,6 +265,8 @@ label.ib{user-select:none;-webkit-user-select:none}
 #pnForm{position:fixed;inset:0;z-index:62;background:rgba(0,0,0,.45);display:flex;align-items:flex-end}#pnForm[hidden]{display:none}#pnForm .wlBox{width:100%;max-height:92vh;overflow:auto}
 .pnCols{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pnC{display:grid;gap:2px;text-align:start;padding:10px;border-radius:12px;border:2px solid transparent;font:inherit;cursor:pointer}.pnC small{font-size:12px;opacity:.85}
 .pnC.or{background:#ffe3c2;color:#6b3a00}.pnC.rd{background:#ffd6d6;color:#7a0b0b}.pnC[aria-pressed=true]{border-color:#111}
+.wkT td,.wkT th{overflow-wrap:anywhere;word-break:break-word}
+@media screen and (orientation:portrait){#wkBox{inset:auto;top:0;left:0;width:100vh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:top left}#wkBox .wkT{min-width:0}}
 .wkSt{margin:2px 0 0;padding-inline-start:16px;font-size:11px}.wkSt li{padding:1px 0;border-bottom:1px solid #ddd}.wkSt li:last-child{border-bottom:0}.wkC.ot b{color:#b3261e;font-size:11px}.wkC.or{background:#ffe3c2;border-radius:4px;padding:2px 4px}.pnH{margin:14px 0 6px;font-size:16px}.pnRow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid #ccc;border-inline-start:8px solid;border-radius:8px;padding:8px;margin-bottom:6px}
 .pnRow.or{border-inline-start-color:#f08c00;background:#fff4e6}.pnRow.rd{border-inline-start-color:#d62828;background:#ffecec}.pnTxt{flex:1;min-width:180px}.pnTxt small{display:block;color:#444}.pnActs{display:flex;gap:6px}.pnWho{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
 .pnCard{border-inline-start:6px solid #f08c00}#wkAdd{white-space:nowrap}
@@ -537,7 +539,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v64 · 2026-12-05</p>
+        <p class="hint" style="text-align:center">v65 · 2026-12-05</p>
       </div>
     </div>
   </main>
@@ -1665,7 +1667,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v64]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v65]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2329,8 +2331,13 @@ function poolCards(){
 function poolBind(m){ m.querySelectorAll('[data-pk]').forEach(c => { const x = poolAll().find(y => y.id === c.dataset.pk); if (!x) return; const tk = c.querySelector('[data-ptake]'), dr = c.querySelector('[data-pdrop]');
   if (tk) tk.onclick = () => poolApi().take(x).then(() => { toast(t('pnTook')); if (x.project) { wl.proj = x.project; addProject(x.project); wlSave(); } renderKit(m); }).catch(() => toast(t('pnLate')));
   if (dr) dr.onclick = () => poolApi().drop(x).then(() => renderKit(m)).catch(() => toast(t('mgrErr'))); }); }
-function wkOpen(){ wkOff = 0; $('wkBox').hidden = false; wkRender(); }
-$('wkX').onclick = () => { $('wkBox').hidden = true; };
+/* landscape: lock the screen when the browser allows it (installed app / full screen); otherwise the sheet is turned 90° by CSS on a portrait screen */
+async function wkLand(on){
+  try { if (on) { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({navigationUI:'hide'}); await screen.orientation.lock('landscape'); }
+    else { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); if (document.fullscreenElement) await document.exitFullscreen(); } } catch (e) {}
+}
+function wkOpen(){ wkOff = 0; $('wkBox').hidden = false; wkRender(); wkLand(true); }
+$('wkX').onclick = () => { $('wkBox').hidden = true; wkLand(false); };
 $('wkPrev').onclick = () => { wkOff--; wkRender(); }; $('wkNext').onclick = () => { wkOff++; wkRender(); };
 $('wkPrint').onclick = () => window.print();
 document.addEventListener('click', e => { if (e.target.closest('[data-wkopen]')) wkOpen(); });
