@@ -4,10 +4,10 @@ const cfg = window.FB_CONFIG;
 const V = '10.12.2', G = `https://www.gstatic.com/firebasejs/${V}/`;
 const lang = (() => { try { return JSON.parse(localStorage.getItem('markTool') || '{}').lang || document.documentElement.lang || 'he'; } catch (e) { return 'he'; } })();
 const TX = {
-  he: {title:'monitor', signIn:'כניסה עם Google', why:'הכניסה לאפליקציה באישור מנהל בלבד.', pending:'הבקשה שלך נשלחה. אפשר להשתמש באפליקציה אחרי שהמנהל יאשר אותך.', blocked:'הגישה שלך לאפליקציה נחסמה. פנה למנהל.', check:'בדוק שוב', out:'החלף משתמש', offline:'אין חיבור לאינטרנט. התחבר פעם אחת כדי להיכנס.', err:'הכניסה לא הצליחה. נסה שוב.', users:'משתמשים והרשאות', role:'תפקיד', manager:'מנהל', surveyor:'מודד', technician:'טכנאי', approve:'אשר', block:'חסום', del:'מחק', st_pending:'ממתין לאישור', st_approved:'מאושר', st_blocked:'חסום', close:'סגור', me:'(אתה)', none:'אין משתמשים', signedAs:'מחובר כ-{n}, {r}', manage:'ניהול משתמשים', logout:'התנתק'},
-  en: {title:'monitor', signIn:'Sign in with Google', why:'Access to the app needs a manager\'s approval.', pending:'Your request was sent. You can use the app once the manager approves you.', blocked:'Your access to the app was blocked. Contact the manager.', check:'Check again', out:'Switch user', offline:'No internet connection. Connect once to sign in.', err:'Sign-in failed. Try again.', users:'Users and permissions', role:'Role', manager:'Manager', surveyor:'Surveyor', technician:'Technician', approve:'Approve', block:'Block', del:'Delete', st_pending:'Waiting for approval', st_approved:'Approved', st_blocked:'Blocked', close:'Close', me:'(you)', none:'No users', signedAs:'Signed in as {n}, {r}', manage:'Manage users', logout:'Sign out'},
-  es: {title:'monitor', signIn:'Entrar con Google', why:'El acceso a la app necesita la aprobación de un gerente.', pending:'Tu solicitud fue enviada. Podrás usar la app cuando el gerente te apruebe.', blocked:'Tu acceso a la app fue bloqueado. Contacta al gerente.', check:'Comprobar de nuevo', out:'Cambiar de usuario', offline:'Sin conexión a internet. Conéctate una vez para entrar.', err:'No se pudo entrar. Inténtalo de nuevo.', users:'Usuarios y permisos', role:'Rol', manager:'Gerente', surveyor:'Topógrafo', technician:'Técnico', approve:'Aprobar', block:'Bloquear', del:'Eliminar', st_pending:'Esperando aprobación', st_approved:'Aprobado', st_blocked:'Bloqueado', close:'Cerrar', me:'(tú)', none:'No hay usuarios', signedAs:'Conectado como {n}, {r}', manage:'Gestionar usuarios', logout:'Cerrar sesión'},
-  ru: {title:'monitor', signIn:'Войти через Google', why:'Вход в приложение только с одобрения менеджера.', pending:'Ваш запрос отправлен. Приложением можно будет пользоваться после одобрения менеджером.', blocked:'Ваш доступ к приложению заблокирован. Обратитесь к менеджеру.', check:'Проверить снова', out:'Сменить пользователя', offline:'Нет подключения к интернету. Подключитесь один раз, чтобы войти.', err:'Не удалось войти. Попробуйте снова.', users:'Пользователи и права', role:'Роль', manager:'Менеджер', surveyor:'Геодезист', technician:'Техник', approve:'Одобрить', block:'Заблокировать', del:'Удалить', st_pending:'Ожидает одобрения', st_approved:'Одобрен', st_blocked:'Заблокирован', close:'Закрыть', me:'(вы)', none:'Нет пользователей', signedAs:'Вы вошли как {n}, {r}', manage:'Управление пользователями', logout:'Выйти'}
+  he: {title:'monitor', signIn:'כניסה עם Google', why:'הכניסה לאפליקציה באישור מנהל בלבד.', pending:'הבקשה שלך נשלחה. אפשר להשתמש באפליקציה אחרי שהמנהל יאשר אותך.', blocked:'הגישה שלך לאפליקציה נחסמה. פנה למנהל.', check:'בדוק שוב', out:'החלף משתמש', offline:'אין חיבור לאינטרנט. התחבר פעם אחת כדי להיכנס.', err:'הכניסה לא הצליחה. נסה שוב.', users:'משתמשים והרשאות', role:'תפקיד', manager:'מנהל', surveyor:'מודד', technician:'טכנאי', approve:'אשר', block:'חסום', del:'מחק', st_pending:'ממתין לאישור', st_approved:'מאושר', st_blocked:'חסום', close:'סגור', me:'(אתה)', none:'אין משתמשים', signedAs:'מחובר כ-{n}, {r}', manage:'ניהול משתמשים', logout:'התנתק', syOff:'אין קליטה · הכל נשמר בטלפון', syPend:'ממתין לסנכרון', syN:'{n} ממתינים', syDone:'סונכרן ✓'},
+  en: {title:'monitor', signIn:'Sign in with Google', why:'Access to the app needs a manager\'s approval.', pending:'Your request was sent. You can use the app once the manager approves you.', blocked:'Your access to the app was blocked. Contact the manager.', check:'Check again', out:'Switch user', offline:'No internet connection. Connect once to sign in.', err:'Sign-in failed. Try again.', users:'Users and permissions', role:'Role', manager:'Manager', surveyor:'Surveyor', technician:'Technician', approve:'Approve', block:'Block', del:'Delete', st_pending:'Waiting for approval', st_approved:'Approved', st_blocked:'Blocked', close:'Close', me:'(you)', none:'No users', signedAs:'Signed in as {n}, {r}', manage:'Manage users', logout:'Sign out', syOff:'No signal · everything is saved on the phone', syPend:'Waiting to sync', syN:'{n} waiting', syDone:'Synced ✓'},
+  es: {title:'monitor', signIn:'Entrar con Google', why:'El acceso a la app necesita la aprobación de un gerente.', pending:'Tu solicitud fue enviada. Podrás usar la app cuando el gerente te apruebe.', blocked:'Tu acceso a la app fue bloqueado. Contacta al gerente.', check:'Comprobar de nuevo', out:'Cambiar de usuario', offline:'Sin conexión a internet. Conéctate una vez para entrar.', err:'No se pudo entrar. Inténtalo de nuevo.', users:'Usuarios y permisos', role:'Rol', manager:'Gerente', surveyor:'Topógrafo', technician:'Técnico', approve:'Aprobar', block:'Bloquear', del:'Eliminar', st_pending:'Esperando aprobación', st_approved:'Aprobado', st_blocked:'Bloqueado', close:'Cerrar', me:'(tú)', none:'No hay usuarios', signedAs:'Conectado como {n}, {r}', manage:'Gestionar usuarios', logout:'Cerrar sesión', syOff:'Sin señal · todo se guarda en el teléfono', syPend:'Pendiente de sincronizar', syN:'{n} pendientes', syDone:'Sincronizado ✓'},
+  ru: {title:'monitor', signIn:'Войти через Google', why:'Вход в приложение только с одобрения менеджера.', pending:'Ваш запрос отправлен. Приложением можно будет пользоваться после одобрения менеджером.', blocked:'Ваш доступ к приложению заблокирован. Обратитесь к менеджеру.', check:'Проверить снова', out:'Сменить пользователя', offline:'Нет подключения к интернету. Подключитесь один раз, чтобы войти.', err:'Не удалось войти. Попробуйте снова.', users:'Пользователи и права', role:'Роль', manager:'Менеджер', surveyor:'Геодезист', technician:'Техник', approve:'Одобрить', block:'Заблокировать', del:'Удалить', st_pending:'Ожидает одобрения', st_approved:'Одобрен', st_blocked:'Заблокирован', close:'Закрыть', me:'(вы)', none:'Нет пользователей', signedAs:'Вы вошли как {n}, {r}', manage:'Управление пользователями', logout:'Выйти', syOff:'Нет связи · всё сохраняется в телефоне', syPend:'Ждёт синхронизации', syN:'ждут: {n}', syDone:'Синхронизировано ✓'}
 }[lang] || null;
 const t = (k, v) => { let s = (TX || {})[k] || k; if (v) for (const n in v) s = s.split('{' + n + '}').join(v[n]); return s; };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -65,8 +65,33 @@ async function start(){
     if (!(c0 && c0.status === 'approved')) show(t('offline'), []);
     return;
   }
-  const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app), db = fb.fs.getFirestore(app);
-  const {doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove, query, where} = fb.fs;
+  const app = fb.app.initializeApp(cfg), auth = fb.auth.getAuth(app);
+  // working without signal (tunnels): Firestore keeps a copy on the phone, so reads work and every write waits in a queue there
+  // (it survives closing the app) and goes out by itself when the signal is back
+  let db; try { db = fb.fs.initializeFirestore(app, {localCache:fb.fs.persistentLocalCache({tabManager:fb.fs.persistentMultipleTabManager()})}); } catch (e) { db = fb.fs.getFirestore(app); }
+  const {doc, getDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove, query, where} = fb.fs;
+  // a write offline only resolves once the server has it, so screens would wait; after 2.5 s it counts as saved (it is, in the queue)
+  let pend = 0, waitOld = false, syT = null, wasPend = false, pendAt = 0;
+  const track = p => { if (!pend) { pendAt = Date.now(); setTimeout(syncUi, 1600); } pend++; syncUi(); const done = () => { pend = Math.max(0, pend - 1); syncUi(); }; p.then(done, done); return Promise.race([p, new Promise(r => setTimeout(r, 2500))]); };
+  const setDoc = (...a) => track(fb.fs.setDoc(...a)), updateDoc = (...a) => track(fb.fs.updateDoc(...a)), deleteDoc = (...a) => track(fb.fs.deleteDoc(...a));
+  const addDoc = (c, d) => { const r = doc(c); return track(fb.fs.setDoc(r, d)).then(() => r); };
+  function syncUi(){
+    let el = document.getElementById('syncPill');
+    if (!el) { el = document.createElement('div'); el.id = 'syncPill'; el.setAttribute('role', 'status'); document.body.appendChild(el); const st = document.createElement('style'); st.textContent = '#syncPill{position:fixed;top:calc(6px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:90;pointer-events:none;font:600 13px/1.3 Rubik,Arial,sans-serif;padding:5px 12px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}#syncPill[hidden]{display:none}#syncPill.off{background:#3a3f47;color:#fff}#syncPill.pend{background:#f59e0b;color:#1b1300}#syncPill.ok{background:#1e9e3a;color:#fff}'; document.head.appendChild(st); }
+    const off = !navigator.onLine, waiting = (pend > 0 && Date.now() - pendAt > 1500) || waitOld, n = pend ? ' · ' + t('syN', {n:pend}) : '';
+    window.APP_SYNC = {online:!off, pending:pend, waiting};
+    clearTimeout(syT);
+    if (off) { el.className = 'off'; el.textContent = '📴 ' + t('syOff') + n; el.hidden = false; }
+    else if (waiting) { el.className = 'pend'; el.textContent = '⏳ ' + t('syPend') + n; el.hidden = false; }
+    else if (wasPend && !pend) { el.className = 'ok'; el.textContent = t('syDone'); el.hidden = false; syT = setTimeout(() => { el.hidden = true; }, 2500); }
+    else el.hidden = true;
+    if (off || waiting) wasPend = true; else if (!pend) wasPend = false;
+    window.dispatchEvent(new CustomEvent('appsync'));
+  }
+  // writes queued before the app was closed are not counted above: ask Firestore whether anything is still waiting
+  function checkOld(){ let done = false; const w = fb.fs.waitForPendingWrites ? fb.fs.waitForPendingWrites(db) : Promise.resolve(); w.then(() => { done = true; if (waitOld) { waitOld = false; syncUi(); } }, () => { done = true; }); setTimeout(() => { if (!done) { waitOld = true; syncUi(); } }, 1200); }
+  window.addEventListener('online', () => { syncUi(); checkOld(); }); window.addEventListener('offline', syncUi);
+  syncUi();
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
@@ -131,8 +156,8 @@ async function start(){
       }
     } catch (e) {
       const c = cached();
-      if (c && c.uid === u.uid && c.status === 'approved') { gate.hidden = true; return; }
-      show(t('offline'), ['gCheck', 'gOut']); return;
+      if (c && c.uid === u.uid && c.status === 'approved') d = {status:'approved', role:c.role || null, name:c.name || ''};
+      else { show(t('offline'), ['gCheck', 'gOut']); return; }
     }
     // the name shown on outputs is the one the manager keeps in users/{uid}; workers cannot change it
     const nm = d.name || u.displayName || u.email || '';
@@ -140,8 +165,10 @@ async function start(){
     me = {uid:u.uid, name:nm, role:d.role || null};
     if (d.status === 'approved') {
       projOps(d.role || 'technician'); watchProjects(); setUser(me.name, d.role || 'technician'); gate.hidden = true;
-      try { await getDocs(collection(db, 'users')); isAdmin = true; } catch (e) { isAdmin = false; }
-      addMenu(); fieldSync(u); mgrOps(isAdmin);
+      // offline the list comes from the phone's copy and proves nothing, so the last known answer is used
+      try { const q = await getDocs(collection(db, 'users')); isAdmin = q.metadata && q.metadata.fromCache ? !!(cached() || {}).admin : true; } catch (e) { isAdmin = !!(cached() || {}).admin && !navigator.onLine; }
+      setCache({...(cached() || {}), admin:isAdmin});
+      addMenu(); fieldSync(u); mgrOps(isAdmin); checkOld();
     } else {
       setUser(null); removeMenu();
       show(d.status === 'blocked' ? t('blocked') : t('pending'), d.status === 'blocked' ? ['gOut'] : ['gCheck', 'gOut']);
@@ -151,7 +178,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
-  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_SEISDEV = null; window.APP_SEISDEV_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -162,9 +189,11 @@ async function start(){
       return new Blob(parts, {type:x.type});
     }};
     // installed instruments (load cells, seismographs...): one doc each, the manager sees them by project and area
-    window.APP_INST = {put: (id, d) => setDoc(doc(db, 'installs', id), {...d, by:u.uid, byName:me.name, updatedAt:Date.now()}, {merge:true}).catch(() => {}), del: id => deleteDoc(doc(db, 'installs', id)).catch(() => {})};
+    const sentK = 'markInstSent', sent = (() => { try { return JSON.parse(localStorage.getItem(sentK) || '{}'); } catch (e) { return {}; } })();
+    const hsh = o => { const j = JSON.stringify(o); let h = 0; for (let i = 0; i < j.length; i++) h = (h * 31 + j.charCodeAt(i)) | 0; return String(h); };
+    window.APP_INST = {put: (id, d) => { const h = hsh(d); if (sent[id] === h) return Promise.resolve(); sent[id] = h; try { localStorage.setItem(sentK, JSON.stringify(sent)); } catch (e) {} return setDoc(doc(db, 'installs', id), {...d, by:u.uid, byName:me.name, updatedAt:Date.now()}, {merge:true}).catch(() => { delete sent[id]; }); }, del: id => deleteDoc(doc(db, 'installs', id)).catch(() => {})};
     // survey stations: everyone approved reads them; surveyors add and mark measured, the manager sets frequency (firestore.rules)
-    window.APP_UID = u.uid;
+    window.APP_UID = u.uid; setTimeout(() => window.dispatchEvent(new CustomEvent('appinstready')));
     window.APP_STN = {add: d => addDoc(collection(db, 'stations'), {...d, by:u.uid, at:Date.now()}), upd: (id, d) => updateDoc(doc(db, 'stations', id), d), del: id => deleteDoc(doc(db, 'stations', id))};
     unsubS = onSnapshot(collection(db, 'stations'), s => { window.APP_STATIONS = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appstations')); }, () => {});
     // open tasks: orange ones (pool) everyone approved sees and a free worker may take; red ones (poolMgr) only managers see
@@ -201,6 +230,9 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'poolMgr'), s => { st.poolR = s.docs.map(x => ({...x.data(), id:x.id, color:'red'})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
+    // seismographs: battery levels imported from the Honeycomb battery report, and the project each one belongs to (managers only)
+    unsubM.push(onSnapshot(collection(db, 'seisDev'), s => { window.APP_SEISDEV_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appseisdev')); }, () => {}));
+    window.APP_SEISDEV = {put: (id, d) => setDoc(doc(db, 'seisDev', id), {...d, by:me.uid}, {merge:true})};
     // office (vehicles, certifications): managers only
     unsubM.push(onSnapshot(collection(db, 'office'), s => { window.APP_OFFICE_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appoffice')); }, () => {}));
     // suggestions for improving the app: the owner reads them all (the rules let only the owner list the whole collection); other managers read their own

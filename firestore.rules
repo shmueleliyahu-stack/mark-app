@@ -67,6 +67,10 @@ service cloud.firestore {
     match /office/{id} {
       allow read, write: if manager();
     }
+    // seismographs: battery levels imported from the Honeycomb report and the project each is assigned to, managers only
+    match /seisDev/{id} {
+      allow read, write: if manager();
+    }
     // suggestions for improving the app: managers send them and read their own; the owner reads them all, sets a status and replies
     match /ideas/{id} {
       allow read: if owner() || (manager() && resource.data.by == request.auth.uid);
