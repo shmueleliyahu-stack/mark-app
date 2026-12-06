@@ -310,6 +310,8 @@ async function start(){
     };
     const inv = id => id.startsWith('inv:') ? id.slice(4) : null;
     window.APP_MGR = {
+      // samuel 6.12: a manager deletes an installed instrument (the rules allow managers only, besides the installer)
+      delInstall: id => deleteDoc(doc(db, 'installs', id)),
       watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
       addMember: m => setDoc(doc(db, 'invites', m.email.toLowerCase()), {name:m.name, role:m.role, by:me.uid, at:serverTimestamp()}),
       updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), p.name ? {name:p.name} : {role:p.role}).then(() => { if (id === me.uid && p.name) { me.name = p.name; setUser(me.name, me.role); } }),
