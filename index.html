@@ -628,7 +628,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v93 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v94 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1797,7 +1797,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v93]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v94]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2978,7 +2978,7 @@ function kitTop(){
       ${cur ? '' : `<button type="button" class="ib main" data-tstart>${esc(t('taskStart'))}</button>`}</section>`; };
   const inv = lock ? [] : crewInvites();
   const invCard = c => `<section class="wlSend taskCard crewInv" data-inv="${esc(c.id)}"><h3>${esc(t('crewInvH', {n:c.name}))}</h3><p class="hint">${esc([c.project && t('mgrProj') + ': ' + c.project, t('kitCrew') + ': ' + [c.name, ...(c.crew || []).filter(n => n !== myName())].join(', ')].filter(Boolean).join(' · '))}</p><div class="row"><button type="button" class="ib main" data-ijoin>${esc(t('crewJoin'))}</button><button type="button" class="ib" data-ino>${esc(t('crewNo'))}</button></div></section>`;
-  return `${inv.map(invCard).join('')}${T.map(task).join('')}<section class="wlSend kitWho"><label class="wlL"><span>${esc(t('mgrProj'))}</span>${lock ? `<p class="hint">${esc(t('taskLocked'))}</p>` : ''}<select class="fld" id="kitProj"${dis}>${[['', t('noName')], ...P.map(n => [n, n])].map(([v, l]) => `<option value="${esc(v)}"${v === (wl.proj || '') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+  return `${inv.map(invCard).join('')}${T.map(task).join('')}<section class="wlSend kitWho">${lock ? `<p class="hint">${esc(t('taskLocked'))}</p>` : ''}<!-- samuel 6.12: no second project select here; the project is picked in the header above -->
     <div class="wlL"><span>${esc(t('kitCrew'))}</span>${C.length ? `<div class="crew">${C.map(n => `<button type="button" class="chip" data-crew="${esc(n)}" aria-pressed="${crew.includes(n)}"${dis}>${esc(n)}</button>`).join('')}</div>` : `<p class="hint">${esc(t('kitCrewNone'))}</p>`}</div></section>`;
 }
 async function planOpen(id, name, type){
@@ -2999,7 +2999,6 @@ function kitTopBind(m){
     card.querySelector('[data-ino]').onclick = () => { kit().crewNo = [...(kit().crewNo || []), c.id + ':' + c.at].slice(-30); wlSave(); renderKit(m); taskBadge(); };
   });
   m.querySelectorAll('[data-wm]').forEach(b => b.onclick = () => { const k = b.dataset.wm, M = kit().manual = kit().manual || {}; M[k] = Math.max(0, Math.min(99, (+M[k] || 0) + +b.dataset.d)); wlSave(); renderKit(m); });
-  $('kitProj').onchange = e => { wl.proj = e.target.value; wlSave(); openWl(); };
   m.querySelectorAll('[data-crew]').forEach(b => b.onclick = () => { const n = b.dataset.crew, c = new Set(kit().crew || []); c.has(n) ? c.delete(n) : c.add(n); kit().crew = [...c]; b.setAttribute('aria-pressed', c.has(n)); wlSave(); });
   m.querySelectorAll('[data-tstart]').forEach(b => b.onclick = () => { const x = myTasks().find(y => y.id === b.closest('[data-task]').dataset.task); if (!x) return; kit().task = x.id; if (x.project) { wl.proj = x.project; addProject(x.project); fillLists(); $('wlProj').value = wl.proj; } const me = (window.APP_USER && window.APP_USER.name) || techName(); kit().crew = (x.crew || []).filter(n => n !== me); wlSave(); openWl(); });
 }
