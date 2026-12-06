@@ -627,7 +627,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v89 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v90 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1790,7 +1790,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v89]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v90]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -3077,10 +3077,10 @@ function mgrRender(){
     const SH = shortsOpen(team);
     const shortBox = SH.length ? `<section class="wlSend mShort"><h3>${esc(t('mgrShortH'))}</h3>${SH.map(z => `<div><span><b>${esc(z.name)}</b> · ${esc(z.project || t('noName'))} · ${esc(t('shortMiss', {list:needTxt(z.miss)}))} · ${esc(dtm(z.at))}</span><button type="button" class="ib" data-sseen="${esc(z.id)}">${esc(t('seenB'))}</button></div>`).join('')}</section>` : '';
     const pend = window.APP_USERS_PEND || 0, usersB = window.APP_ADMIN ? `<button class="ib wkB${pend ? ' main' : ''}" id="mUsersB">${esc(t('mgrUsersB'))}${pend ? ' · ' + esc(t('mgrUsersN', {n:pend})) : ''}</button>` : '';
-    m.innerHTML = `${banner}${usersB}<button class="ib wkB" data-wkopen>${esc(t('wkOpen'))}</button>${shortBox}${taskForm(team, P)}<p class="kitStat">${esc(t('mgrTeamN', {n:team.length, k:Object.keys(H).length}))}</p>${team.map(card).join('') || `<p class="hint">${esc(t('mgrNoTeam'))}</p>`}
+    m.innerHTML = `${banner}<button class="ib wkB" data-wkopen>${esc(t('wkOpen'))}</button>${shortBox}${taskForm(team, P)}<p class="kitStat">${esc(t('mgrTeamN', {n:team.length, k:Object.keys(H).length}))}</p>${team.map(card).join('') || `<p class="hint">${esc(t('mgrNoTeam'))}</p>`}
       <details class="wlSend" id="mAddBox"><summary>${esc(t('mgrAddM'))}</summary><p class="hint">${esc(t(mgrData.live ? 'mgrAddHintLive' : 'mgrAddHint'))}</p>
       <input class="fld" id="mName" dir="auto" placeholder="${esc(t('mgrName'))}" autocomplete="off"><input class="fld ltr" id="mEmail" type="email" placeholder="name@gmail.com" autocomplete="off">
-      <select class="fld" id="mRole">${['technician', 'surveyor', 'manager'].map(r => `<option value="${r}">${esc(roleL(r))}</option>`).join('')}</select><button class="ib main" id="mAdd">${esc(t('addB'))}</button></details>`;
+      <select class="fld" id="mRole">${['technician', 'surveyor', 'manager'].map(r => `<option value="${r}">${esc(roleL(r))}</option>`).join('')}</select><button class="ib main" id="mAdd">${esc(t('addB'))}</button></details>${usersB}`;
     taskBind(team); if ($('mUsersB')) $('mUsersB').onclick = () => window.APP_ADMIN && window.APP_ADMIN();
     m.querySelectorAll('[data-sseen]').forEach(b => b.onclick = () => { const S = shortSeen(); S.push(b.dataset.sseen); try { localStorage.setItem('mgrShortSeen', JSON.stringify(S.slice(-200))); } catch (e) {} mgrRender(); });
     $('mAdd').onclick = () => {
