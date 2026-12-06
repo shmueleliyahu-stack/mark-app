@@ -262,7 +262,7 @@ async function start(){
     // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
     let lastTeam = '';
     const pubTeam = () => { const em = new Set(st.users.map(x => String(x.email || '').toLowerCase())); const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).concat(st.invites.filter(x => !em.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, role:x.role || 'technician'}))).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', '__team__'), {team:tm}).catch(() => {}); };
-    unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); window.APP_USERS_PEND = st.users.filter(x => x.status === 'pending').length; emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
@@ -310,7 +310,7 @@ async function start(){
   }
 
   /* menu entry: who is signed in, and the user manager for managers */
-  function removeMenu(){ document.getElementById('uInfo')?.remove(); }
+  function removeMenu(){ document.getElementById('uInfo')?.remove(); window.APP_ADMIN = null; }
   function addMenu(){
     removeMenu();
     const sheet = document.querySelector('#sheet .hint[style*="text-align:center"]'); if (!sheet) return;
@@ -318,6 +318,8 @@ async function start(){
     box.innerHTML = `<p class="hint">${esc(t('signedAs', {n:me.name, r:t(me.role || 'technician')}))}</p><div class="row">${isAdmin ? `<button class="ib main" id="uOpen">${esc(t('manage'))}</button>` : ''}<button class="ib" id="uLogout">${esc(t('logout'))}</button></div>`;
     sheet.parentNode.insertBefore(box, sheet);
     if (isAdmin) $('uOpen').onclick = openAdmin;
+    // the same users screen is also opened from Management (the ☰ menu is only on the marking screen)
+    window.APP_ADMIN = isAdmin ? openAdmin : null; window.dispatchEvent(new CustomEvent('appadmin'));
     $('uLogout').onclick = () => { setCache(null); fb.auth.signOut(auth); };
   }
 
