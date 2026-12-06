@@ -612,7 +612,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v82 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v83 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1774,7 +1774,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v82]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v83]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -3149,12 +3149,14 @@ function sendTask(){ return (kit().tasks || []).find(x => x.id === kit().task &&
 const PLAN_MAX = 15 * 1048576;
 const tfKey = b => b.dataset.tw ? 'tw:' + b.dataset.tw : b.dataset.ti ? 'ti:' + b.dataset.ti : b.dataset.tday ? 'tday:' + b.dataset.tday : 'twhen:' + b.dataset.twhen;
 function taskSnap(box){ return {on:[...box.querySelectorAll('[aria-pressed=true]')].map(tfKey), proj:$('tfProj').value, note:$('tfNote').value, link:$('tfLink').value, at:$('tfAt').value, tm:$('tfTime').value}; }
-function taskRestore(k){ const box = $('tfBox'); if (!box || !k) return; box.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', k.on.includes(tfKey(b)))); $('tfProj').value = k.proj; $('tfNote').value = k.note; $('tfLink').value = k.link; $('tfAt').value = k.at; if (k.tm) $('tfTime').value = k.tm; $('tfAt').hidden = !k.on.includes('twhen:at'); tfDirty = true; }
+function taskRestore(k){ const box = $('tfBox'); if (!box || !k) return; box.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', k.on.includes(tfKey(b)))); $('tfProj').value = k.proj; $('tfNote').value = k.note; $('tfLink').value = k.link; $('tfAt').value = k.at; if (k.tm) $('tfTime').value = k.tm; $('tfAt').hidden = !k.on.includes('twhen:at'); box.querySelectorAll('[data-tday]').forEach(x => { x.firstChild.textContent = (x.getAttribute('aria-pressed') === 'true' ? '☑' : '☐') + ' '; }); $('tfAt').dispatchEvent(new Event('change')); tfDirty = true; }
 /* staff status on the assignment chips: free, has an open task from a manager (red), or picked a project on their own (orange) */
-function mbStatus(id){
-  const f = (mgrData && mgrData.field[id]) || {}, done = f.doneTasks || [], T = f.tasks || [], open = T.filter(x => !done.includes(x.id));
+/* samuel 6.12: the colours follow the day picked in the task form; a task on another day does not make someone busy */
+function mbStatus(id, day){
+  const f = (mgrData && mgrData.field[id]) || {}, done = f.doneTasks || [], T = f.tasks || [], d0 = sod(day || Date.now()), today = d0 === sod(Date.now());
+  const open = T.filter(x => !done.includes(x.id) && sod(x.at || x.created || 0) === d0);
   if (open.length) { const x = open[open.length - 1]; return {k:'mgr', txt:t('stMgr') + (x.project ? ': ' + x.project : '')}; }
-  if (f.project && !T.some(x => x.project === f.project)) return {k:'self', txt:t('stSelf') + ': ' + f.project + ((f.crew || []).length ? ' · ' + f.crew.join(', ') : '')};
+  if (today && f.project && !T.some(x => x.project === f.project)) return {k:'self', txt:t('stSelf') + ': ' + f.project + ((f.crew || []).length ? ' · ' + f.crew.join(', ') : '')};
   return {k:'', txt:t('stFree')};
 }
 /* in stock = listed in the inventory and not with anyone */
@@ -3181,7 +3183,7 @@ function taskForm(team, P){
   const who = team.filter(m => !(mgrData.live && m.pending)), I = allInst(), H = holders();
   const p2i = v => String(v).padStart(2, '0'), d = new Date(Date.now() + 864e5), def = `${d.getFullYear()}-${p2i(d.getMonth() + 1)}-${p2i(d.getDate())}T07:00`;
   return `<details class="wlSend" id="tfBox"${tfOpen ? ' open' : ''}><summary>${esc(t('taskNewH'))}</summary><p class="hint">${esc(t('taskHint'))}</p>
-    <div class="wlL"><span>${esc(t('taskWho'))}</span><div class="crew">${who.map(m => { const st = mbStatus(m.id); return `<button type="button" class="chip${st.k ? ' st-' + st.k : ''}" data-tw="${esc(m.id)}" aria-pressed="false" title="${esc(st.txt)}">${esc(m.name)}</button>`; }).join('') || `<p class="hint">${esc(t('mgrNoTeam'))}</p>`}</div>${who.length ? `<div class="stLeg"><span><i></i>${esc(t('stFree'))}</span><span><i class="m"></i>${esc(t('stMgr'))}</span><span><i class="s"></i>${esc(t('stSelf'))}</span></div>` : ''}</div>
+    <div class="wlL"><span>${esc(t('taskWho'))}</span><div class="crew">${who.map(m => { const st = mbStatus(m.id, sod(Date.now())); return `<button type="button" class="chip${st.k ? ' st-' + st.k : ''}" data-tw="${esc(m.id)}" aria-pressed="false" title="${esc(st.txt)}">${esc(m.name)}</button>`; }).join('') || `<p class="hint">${esc(t('mgrNoTeam'))}</p>`}</div>${who.length ? `<div class="stLeg"><span><i></i>${esc(t('stFree'))}</span><span><i class="m"></i>${esc(t('stMgr'))}</span><span><i class="s"></i>${esc(t('stSelf'))}</span></div>` : ''}</div>
     <label class="wlL"><span>${esc(t('mgrProj'))}</span><select class="fld" id="tfProj">${[['', t('noName')], ...P.map(n => [n, n])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
     <div class="wlL"><span>${esc(t('taskDaysH'))}</span><div class="crew tfDays">${tfDays().map((d, k) => `<button type="button" class="chip" data-tday="${d}" aria-pressed="${k ? 'false' : 'true'}" title="${esc(dName(d))}">${k ? '☐' : '☑'} ${esc(tfDayL(d))}</button>`).join('')}<button type="button" class="chip" data-twhen="at" aria-pressed="false">${esc(t('dOther'))}</button></div>
       <input class="fld ltr" id="tfAt" type="datetime-local" value="${def}" hidden><label class="row tfTimeL"><span class="hint">${esc(t('taskTimeL'))}</span><input class="fld ltr" id="tfTime" type="time" value="07:00" style="max-width:130px"></label></div>
@@ -3201,9 +3203,12 @@ function taskBind(team){
   box.querySelectorAll('[data-nq]').forEach(b => b.onclick = () => { const c = b.closest('[data-nk]'), k = c.dataset.nk, v = Math.max(0, Math.min(99, (tfNeed[k] || 0) + +b.dataset.nq)); tfNeed[k] = v; c.querySelector('.needQ b').textContent = v; c.classList.toggle('on', v > 0); c.classList.toggle('over', v > +c.dataset.stk); tfDirty = true; });
   box.querySelectorAll('[data-tw],[data-ti]').forEach(b => b.onclick = () => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'));
   const dayMark = () => box.querySelectorAll('[data-tday]').forEach(x => { x.firstChild.textContent = (x.getAttribute('aria-pressed') === 'true' ? '☑' : '☐') + ' '; });
-  box.querySelectorAll('[data-tday]').forEach(b => { b.textContent = b.textContent.replace(/^[☐☑] /, ''); b.prepend(document.createTextNode('')); b.onclick = () => { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); box.querySelector('[data-twhen=at]').setAttribute('aria-pressed', 'false'); $('tfAt').hidden = true; dayMark(); }; });
+  box.querySelectorAll('[data-tday]').forEach(b => { b.textContent = b.textContent.replace(/^[☐☑] /, ''); b.prepend(document.createTextNode('')); b.onclick = () => { box.querySelectorAll('[data-tday]').forEach(x => x.setAttribute('aria-pressed', x === b)); box.querySelector('[data-twhen=at]').setAttribute('aria-pressed', 'false'); $('tfAt').hidden = true; dayMark(); tfRecolor(); }; });
+  const tfDay = () => { const b = box.querySelector('[data-tday][aria-pressed=true]'); if (b) return +b.dataset.tday; const a = new Date($('tfAt').value).getTime(); return box.querySelector('[data-twhen=at]').getAttribute('aria-pressed') === 'true' && a > 0 ? sod(a) : sod(Date.now()); };
+  const tfRecolor = () => { const d = tfDay(); box.querySelectorAll('[data-tw]').forEach(c => { const st = mbStatus(c.dataset.tw, d); c.classList.remove('st-mgr', 'st-self'); if (st.k) c.classList.add('st-' + st.k); c.title = st.txt; }); };
+  $('tfAt').addEventListener('change', tfRecolor); tfRecolor();
   dayMark();
-  box.querySelectorAll('[data-twhen]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); $('tfAt').hidden = !on; if (on) { box.querySelectorAll('[data-tday]').forEach(x => x.setAttribute('aria-pressed', 'false')); dayMark(); } });
+  box.querySelectorAll('[data-twhen]').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); $('tfAt').hidden = !on; box.querySelectorAll('[data-tday]').forEach((x, k) => x.setAttribute('aria-pressed', !on && !k)); dayMark(); tfRecolor(); });
   $('tfSend').onclick = async () => {
     const ids = [...box.querySelectorAll('[data-tw][aria-pressed=true]')].map(b => b.dataset.tw); if (!ids.length) { toast(t('taskNeedWho')); return; }
     const keys = new Set([...box.querySelectorAll('[data-ti][aria-pressed=true]')].map(b => b.dataset.ti));
