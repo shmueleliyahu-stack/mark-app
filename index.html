@@ -296,6 +296,7 @@ label.ib{user-select:none;-webkit-user-select:none}
 .wkC.rd{background:#ffd0cc;border-radius:4px;padding:2px 4px}.wkC.rd b{color:#9b1c13}.wkNo th{background:#ffd0cc!important;color:#9b1c13}
 .wkLeg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0;font-size:13px}.wkLeg span{display:flex;align-items:center;gap:6px}.wkLeg i{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid #bbb}.wkLeg i.rd{background:#ffd0cc}.wkLeg i.or{background:#ffe3c2}
 .wkC.rd,.wkNo th,.wkLeg i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.wkWho{display:block;font-weight:700;font-size:13px;color:#1d3f8f}.wkC.rd .wkWho{color:#9b1c13}.wkT2 td{vertical-align:top}.wkT2 .wkC{padding:4px 2px}.wkT2 .wkC+.wkC{margin-top:6px;padding-top:6px}
 .wkScroll{overflow-x:auto;-webkit-overflow-scrolling:touch}.wkC.or,.pnRow{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 @media print{@page{size:A4 landscape;margin:10mm}.wkScroll{overflow:visible}html,body{background:#fff!important}body>*:not(#wkBox){display:none!important}#tkForm,#pnForm{display:none!important}#wkBox{position:static;overflow:visible}.noPrint{display:none!important}#wkSheet{padding:0}.wkT{min-width:0;font-size:10.5px}.wkT tr{break-inside:avoid}.wkT .tdy{background:none}}
 #gpsBox{position:fixed;inset:0;z-index:60;background:rgba(10,20,40,.92);color:#fff;display:grid;place-items:center;padding:20px}
@@ -626,7 +627,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v86 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v87 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1788,7 +1789,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v86]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v87]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2397,11 +2398,17 @@ function wkData(off){
 }
 function wkRender(){
   const D = wkData(wkOff), t0 = sod(Date.now()), dd = ms => { const d = new Date(ms); return p2m(d.getDate()) + '.' + p2m(d.getMonth() + 1); };
-  const cell = c => c.map(x => `<div class="wkC${x.cls ? ' ' + x.cls : ''}${x.tk || x.pn ? ' ed' : ''}"${x.tk ? ` data-wtk="${esc(x.tk)}"` : x.pn ? ` data-wpn="${esc(x.pn)}"` : ''}><b dir="auto">${esc(x.p)}</b>${x.sub ? `<small dir="auto">${esc(x.sub)}</small>` : ''}${x.st ? `<small>${esc(t('wkSt', {n:x.st.length}))}:</small><ol class="wkSt">${x.st.map(n => `<li dir="auto">${esc(n)}</li>`).join('')}</ol>` : ''}</div>`).join('') || '<span class="wkE">—</span>';
+  // samuel 6.12: no person column; each day lists its jobs with the workers' names inside the job (one job given to a crew shows once)
+  const cols = D.days.map((d, k) => { const out = [], by = {};
+    D.rows.forEach(r => r.cells[k].forEach(x => { const nm = r.mb.none ? '' : r.mb.name, key = x.tk ? 'tk:' + x.tk.split('|')[1] : x.pn ? 'pn:' + x.pn : x.st ? 'st:' + x.p : x.cls === 'ot' ? 'ot:' + nm : 'x:' + x.p + '|' + nm;
+      let o = by[key]; if (!o) { o = by[key] = {...x, who:[], st:x.st ? [...x.st] : null, sub:x.tk ? String(x.sub || '').split(' · ').filter(z => !z.startsWith(t('wkWith', {n:''}).trim())).join(' · ') : x.sub}; out.push(o); } else if (x.st) x.st.forEach(n => { if (!o.st.includes(n)) o.st.push(n); });
+      if (nm && !o.who.includes(nm)) o.who.push(nm); }));
+    const ord = x => x.cls === 'rd' ? 2 : x.cls === 'or' ? 1 : x.cls === 'ot' ? 3 : 0; return out.sort((a, b) => ord(a) - ord(b)); });
+  const cell = c => c.map(x => `<div class="wkC${x.cls ? ' ' + x.cls : ''}${x.tk || x.pn ? ' ed' : ''}"${x.tk ? ` data-wtk="${esc(x.tk)}"` : x.pn ? ` data-wpn="${esc(x.pn)}"` : ''}>${x.cls === 'ot' ? '' : `<span class="wkWho" dir="auto">${esc(x.who.length ? x.who.join(', ') : t('wkNoOne'))}</span>`}<b dir="auto">${esc(x.p)}${x.cls === 'ot' && x.who.length ? ' · ' + esc(x.who.join(', ')) : ''}</b>${x.sub ? `<small dir="auto">${esc(x.sub)}</small>` : ''}${x.st ? `<small>${esc(t('wkSt', {n:x.st.length}))}:</small><ol class="wkSt">${x.st.map(n => `<li dir="auto">${esc(n)}</li>`).join('')}</ol>` : ''}</div>`).join('') || '<span class="wkE">—</span>';
   const y = new Date(D.days[D.days.length - 1]).getFullYear();
   $('wkSheet').innerHTML = `<h2>${esc(t(wkSurv ? 'wkTitleS' : 'wkTitle'))} · <span dir="ltr">${dd(D.days[0])}–${dd(D.days[D.days.length - 1])}.${y}</span></h2><p class="wkMeta">${esc(t('wkMade', {d:dtm(Date.now())}))}</p><p class="hint noPrint">${esc(t('wkEdHint'))}</p>
-    <div class="wkScroll"><table class="wkT"><thead><tr><th>${esc(t('wkWho'))}</th>${D.days.map(d => `<th class="${d === t0 ? 'tdy' : ''}">${esc(dName(d))}</th>`).join('')}</tr></thead>
-    <tbody>${D.rows.map(r => `<tr${r.mb.none ? ' class="wkNo"' : ''}><th><b dir="auto">${esc(r.mb.name)}</b>${r.mb.none ? '' : `<small>${esc(roleL(r.mb.role))}</small>`}</th>${r.cells.map((c, k) => `<td class="${D.days[k] === t0 ? 'tdy' : ''}">${cell(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${D.days.length + 1}">${esc(t('mgrNoTeam'))}</td></tr>`}</tbody></table></div><div class="wkLeg"><span><i class="rd"></i>${esc(t('wkLegNo'))}</span><span><i class="or"></i>${esc(t('wkLegOr'))}</span></div>${pnSection(D)}`;
+    <div class="wkScroll"><table class="wkT wkT2"><thead><tr>${D.days.map(d => `<th class="${d === t0 ? 'tdy' : ''}">${esc(dName(d))}</th>`).join('')}</tr></thead>
+    <tbody><tr>${cols.map((c, k) => `<td class="${D.days[k] === t0 ? 'tdy' : ''}">${cell(c)}</td>`).join('')}</tr></tbody></table></div><div class="wkLeg"><span><i class="rd"></i>${esc(t('wkLegNo'))}</span><span><i class="or"></i>${esc(t('wkLegOr'))}</span></div>${pnSection(D)}`;
   pnBind();
   $('wkSheet').querySelectorAll('[data-wtk]').forEach(c => c.onclick = () => { const [mb, id] = c.dataset.wtk.split('|'); tkEdit(mb, id); });
   $('wkSheet').querySelectorAll('[data-wpn]').forEach(c => c.onclick = () => { const x = poolAll().find(y => y.id === c.dataset.wpn); if (x) pnEdit(x); });
