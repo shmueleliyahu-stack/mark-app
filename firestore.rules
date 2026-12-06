@@ -11,9 +11,19 @@ service cloud.firestore {
     function editor() { return owner() || (approved() && me().role in ['manager', 'surveyor']); }
     function invited() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true && exists(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())); }
     function invite() { return get(/databases/$(db)/documents/invites/$(request.auth.token.email.lower())).data; }
+    // projects and their work areas: managers do everything. Technicians only read. A surveyor may add a project (marked sv, by them),
+    // add stations and areas to any project (their areas are listed in survAreas), remove only areas they added, and delete only a project they added.
+    // Nothing a manager made can be renamed or removed by a surveyor; managers are told what surveyors added (sv / survAreas) and accept or rename it.
     match /projects/{pid} {
       allow read: if owner() || approved();
-      allow write: if editor();
+      allow create: if manager() || (editor() && pid != '_team_' && request.resource.data.sv == true && request.resource.data.by == request.auth.uid
+        && request.resource.data.keys().hasOnly(['name', 'by', 'byName', 'sv', 'at', 'stations', 'areas', 'survAreas']));
+      allow update: if manager() || (editor() && pid != '_team_'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['areas', 'survAreas', 'stations'])
+        && request.resource.data.get('stations', []).hasAll(resource.data.get('stations', []))
+        && request.resource.data.get('areas', []).hasAll(resource.data.get('areas', []).removeAll(resource.data.get('survAreas', [])))
+        && !resource.data.get('areas', []).hasAny(request.resource.data.get('survAreas', []).removeAll(resource.data.get('survAreas', []))));
+      allow delete: if manager() || (editor() && resource.data.get('sv', false) == true && resource.data.by == request.auth.uid);
     }
     match /users/{uid} {
       allow get: if signedIn() && (request.auth.uid == uid || manager());
@@ -81,7 +91,8 @@ service cloud.firestore {
     // survey stations: surveyors add them, mark them measured and record their location; frequency, time and assignment are the manager's
     match /stations/{id} {
       allow read: if approved() || owner();
-      allow create: if editor();
+      // a surveyor's new station is marked sv so the managers are told; only a manager clears it
+      allow create: if manager() || (editor() && request.resource.data.sv == true && request.resource.data.by == request.auth.uid);
       allow update: if manager() || (editor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt', 'lastBy', 'log', 'lat', 'lon', 'acc', 'gpsAt']));
       allow delete: if manager();
     }

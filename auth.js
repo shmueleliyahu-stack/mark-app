@@ -106,19 +106,35 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
+  const TEAM_ID = '_team_';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
-      const o = {}, ar = {}, cp = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; cp[x.name] = +x.dayCap || 0; } });
-      window.APP_PROJECTS = o; window.APP_AREAS = ar; window.APP_CAPS = cp; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
+      const o = {}, ar = {}, cp = {}, mt = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === TEAM_ID || d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; cp[x.name] = +x.dayCap || 0; mt[x.name] = {sv:x.sv === true, by:x.by || '', byName:x.byName || '', svA:Array.isArray(x.survAreas) ? x.survAreas : []}; } });
+      window.APP_PROJECTS = o; window.APP_AREAS = ar; window.APP_CAPS = cp; window.APP_PJMETA = mt; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('appprojects'));
     }, () => {});
   }
+  // samuel 6.12: what a manager created, technicians and surveyors only see. A surveyor may add a project, a station and an area
+  // (marked sv / survAreas so the managers are told and can rename it), and may remove only an area or project they added themselves.
   function projOps(role){
-    window.APP_PROJ = ['manager', 'surveyor'].includes(role) ? {
+    if (role === 'surveyor') { const M = () => window.APP_PJMETA || {}, mine = n => (M()[n] || {}).sv && (M()[n] || {}).by === auth.currentUser?.uid, has = n => !!(window.APP_PROJECTS && n in window.APP_PROJECTS);
+      window.APP_PROJ = {sv:true, mine, mineArea:(n, a) => ((M()[n] || {}).svA || []).includes(a),
+        add: n => has(n) ? Promise.resolve() : setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', byName:me ? me.name : '', sv:true, at:serverTimestamp()}).catch(() => {}),
+        addSt: (n, st) => (has(n) ? updateDoc(doc(db, 'projects', pid(n)), {stations:arrayUnion(st)}) : setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', byName:me ? me.name : '', sv:true, at:serverTimestamp(), stations:[st]})).catch(() => {}),
+        addArea: (n, a) => (has(n) ? updateDoc(doc(db, 'projects', pid(n)), {areas:arrayUnion(a), survAreas:arrayUnion(a)}) : setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', byName:me ? me.name : '', sv:true, at:serverTimestamp(), areas:[a], survAreas:[a]})).catch(() => {}),
+        delArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {areas:arrayRemove(a), survAreas:arrayRemove(a)}).catch(() => {}),
+        del: n => mine(n) ? deleteDoc(doc(db, 'projects', pid(n))).catch(() => {}) : Promise.resolve(),
+        delSt: () => Promise.resolve(), setCap: () => Promise.resolve()};
+      return; }
+    window.APP_PROJ = ['manager'].includes(role) ? {
+      // manager: accept what a surveyor added (it becomes the manager's), rename an area
+      ack: n => updateDoc(doc(db, 'projects', pid(n)), {sv:false}).catch(() => {}),
+      ackArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {survAreas:arrayRemove(a)}).catch(() => {}),
+      renArea: (n, a, b) => { const A = ((window.APP_AREAS || {})[n] || []).map(x => x === a ? b : x); return updateDoc(doc(db, 'projects', pid(n)), {areas:A, survAreas:arrayRemove(a)}).catch(() => {}); },
       add: n => setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', at:serverTimestamp()}, {merge:true}).catch(() => {}),
       addSt: (n, st) => setDoc(doc(db, 'projects', pid(n)), {name:n, stations:arrayUnion(st)}, {merge:true}).catch(() => {}),
-      del: n => getDocs(collection(db, 'projects')).then(q => Promise.all(q.docs.filter(x => x.id === pid(n) || (x.id !== '__team__' && x.data().name === n)).map(x => deleteDoc(doc(db, 'projects', x.id))))).catch(() => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {})),
+      del: n => getDocs(collection(db, 'projects')).then(q => Promise.all(q.docs.filter(x => x.id === pid(n) || (x.id !== TEAM_ID && x.data().name === n)).map(x => deleteDoc(doc(db, 'projects', x.id))))).catch(() => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {})),
       delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {}),
       // work areas inside a project (e.g. North Portal, Bar Ilan)
       addArea: (n, a) => setDoc(doc(db, 'projects', pid(n)), {name:n, areas:arrayUnion(a)}, {merge:true}).catch(() => {}),
@@ -127,7 +143,7 @@ async function start(){
       setCap: (n, c) => setDoc(doc(db, 'projects', pid(n)), {name:n, dayCap:c}, {merge:true}).catch(() => {}),
       // rename: move the project document, then point stations and installed instruments at the new name
       rename: async (o, n) => {
-        const P = (await getDocs(collection(db, 'projects'))).docs.filter(x => x.id === pid(o) || (x.id !== '__team__' && x.data().name === o)), d = Object.assign({}, ...P.map(x => x.data()));
+        const P = (await getDocs(collection(db, 'projects'))).docs.filter(x => x.id === pid(o) || (x.id !== TEAM_ID && x.data().name === o)), d = Object.assign({}, ...P.map(x => x.data()));
         await setDoc(doc(db, 'projects', pid(n)), {...d, name:n}, {merge:true}); await Promise.all(P.filter(x => x.id !== pid(n)).map(x => deleteDoc(doc(db, 'projects', x.id))));
         for (const c of ['stations', 'installs']) { try { const q = await getDocs(collection(db, c)); await Promise.all(q.docs.filter(x => x.data().project === o).map(x => updateDoc(doc(db, c, x.id), {project:n}))); } catch (e) {} }
       }
@@ -237,7 +253,7 @@ async function start(){
     window.APP_INST = {put: (id, d) => { const h = hsh(d); if (sent[id] === h) return Promise.resolve(); sent[id] = h; try { localStorage.setItem(sentK, JSON.stringify(sent)); } catch (e) {} return setDoc(doc(db, 'installs', id), {...d, by:u.uid, byName:me.name, updatedAt:Date.now()}, {merge:true}).catch(() => { delete sent[id]; }); }, del: id => deleteDoc(doc(db, 'installs', id)).catch(() => {})};
     // survey stations: everyone approved reads them; surveyors add and mark measured, the manager sets frequency (firestore.rules)
     window.APP_UID = u.uid; setTimeout(() => window.dispatchEvent(new CustomEvent('appinstready')));
-    window.APP_STN = {add: d => addDoc(collection(db, 'stations'), {...d, by:u.uid, at:Date.now()}), upd: (id, d) => updateDoc(doc(db, 'stations', id), d), del: id => deleteDoc(doc(db, 'stations', id))};
+    window.APP_STN = {add: d => addDoc(collection(db, 'stations'), {...d, by:u.uid, byName:me ? me.name : '', at:Date.now(), ...(window.APP_REAL_ROLE === 'manager' ? {} : {sv:true})}), upd: (id, d) => updateDoc(doc(db, 'stations', id), d), del: id => deleteDoc(doc(db, 'stations', id))};
     unsubS = onSnapshot(collection(db, 'stations'), s => { window.APP_STATIONS = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appstations')); }, () => {});
     // open tasks: orange ones (pool) everyone approved sees and a free worker may take; red ones (poolMgr) only managers see
     const pc = c => c === 'red' ? 'poolMgr' : 'pool';
@@ -264,9 +280,9 @@ async function start(){
       return {live:true, team, field:st.field, inst:st.inst, installs:st.installs, poolR:st.poolR};
     };
     const emit = () => subs.forEach(f => f(view()));
-    // names of approved staff, published where every approved user can read them (projects/__team__), for the "going with" picker
+    // names of approved staff, published where every approved user can read them (projects/_team_; Firestore refuses ids like __team__, so the old one never saved), for the "going with" picker
     let lastTeam = '';
-    const pubTeam = () => { const em = new Set(st.users.map(x => String(x.email || '').toLowerCase())); const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).concat(st.invites.filter(x => !em.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, role:x.role || 'technician'}))).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', '__team__'), {team:tm}).catch(() => {}); };
+    const pubTeam = () => { const em = new Set(st.users.map(x => String(x.email || '').toLowerCase())); const tm = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email || '', role:x.role || 'technician'})).concat(st.invites.filter(x => !em.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, role:x.role || 'technician'}))).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name)); const j = JSON.stringify(tm); if (j === lastTeam) return; lastTeam = j; setDoc(doc(db, 'projects', TEAM_ID), {team:tm}).catch(() => {}); };
     unsubM.push(onSnapshot(collection(db, 'users'), s => { st.users = s.docs.map(x => ({id:x.id, ...x.data()})); window.APP_USERS_PEND = st.users.filter(x => x.status === 'pending').length; emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
