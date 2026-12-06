@@ -612,7 +612,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v81 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v82 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1774,7 +1774,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v81]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v82]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -3183,11 +3183,11 @@ function taskForm(team, P){
   return `<details class="wlSend" id="tfBox"${tfOpen ? ' open' : ''}><summary>${esc(t('taskNewH'))}</summary><p class="hint">${esc(t('taskHint'))}</p>
     <div class="wlL"><span>${esc(t('taskWho'))}</span><div class="crew">${who.map(m => { const st = mbStatus(m.id); return `<button type="button" class="chip${st.k ? ' st-' + st.k : ''}" data-tw="${esc(m.id)}" aria-pressed="false" title="${esc(st.txt)}">${esc(m.name)}</button>`; }).join('') || `<p class="hint">${esc(t('mgrNoTeam'))}</p>`}</div>${who.length ? `<div class="stLeg"><span><i></i>${esc(t('stFree'))}</span><span><i class="m"></i>${esc(t('stMgr'))}</span><span><i class="s"></i>${esc(t('stSelf'))}</span></div>` : ''}</div>
     <label class="wlL"><span>${esc(t('mgrProj'))}</span><select class="fld" id="tfProj">${[['', t('noName')], ...P.map(n => [n, n])].map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select></label>
+    <div class="wlL"><span>${esc(t('taskDaysH'))}</span><div class="crew tfDays">${tfDays().map((d, k) => `<button type="button" class="chip" data-tday="${d}" aria-pressed="${k ? 'false' : 'true'}" title="${esc(dName(d))}">${k ? '☐' : '☑'} ${esc(tfDayL(d))}</button>`).join('')}<button type="button" class="chip" data-twhen="at" aria-pressed="false">${esc(t('dOther'))}</button></div>
+      <input class="fld ltr" id="tfAt" type="datetime-local" value="${def}" hidden><label class="row tfTimeL"><span class="hint">${esc(t('taskTimeL'))}</span><input class="fld ltr" id="tfTime" type="time" value="07:00" style="max-width:130px"></label></div>
     <div class="wlL"><span>${esc(t('needH'))}</span><p class="hint">${esc(t('needHint'))}</p><div class="needG">${NEED_KINDS.map(([k, ic, lb]) => { const sk = stockN(k); return `<div class="needC${tfNeed[k] ? ' on' : ''}${tfNeed[k] > sk ? ' over' : ''}" data-nk="${k}" data-stk="${sk}"><span class="kitIc ${k} stk" title="${esc(t('stockT', {n:sk}))}"><i>${ic}</i><b>${sk}</b></span><span>${esc(t(lb))}</span><div class="needQ"><button type="button" class="ib" data-nq="-1" aria-label="${esc(t('lessB'))}">−</button><b>${tfNeed[k] || 0}</b><button type="button" class="ib" data-nq="1" aria-label="${esc(t('moreB'))}">+</button></div></div>`; }).join('')}</div></div>
     <label class="wlL"><span>${esc(t('taskNote'))}</span><input class="fld" id="tfNote" dir="auto" autocomplete="off"></label>
     <div class="wlL"><span>${esc(t('planH'))}</span><div class="row"><button type="button" class="ib" id="tfFileB">${esc(tfFile ? '📄 ' + tfFile.name : t('planPick'))}</button>${tfFile ? `<button type="button" class="ib" id="tfFileX" aria-label="${esc(t('delB'))}">✕</button>` : ''}</div><input type="file" id="tfFile" hidden accept=".pdf,image/*,.dwg,.dxf,.xlsx,.xls,.doc,.docx"><input class="fld ltr" id="tfLink" type="url" placeholder="${esc(t('planLinkPh'))}" autocomplete="off"><p class="hint">${esc(t('planHint'))}</p></div>
-    <div class="wlL"><span>${esc(t('taskDaysH'))}</span><div class="crew tfDays">${tfDays().map((d, k) => `<button type="button" class="chip" data-tday="${d}" aria-pressed="${k ? 'false' : 'true'}" title="${esc(dName(d))}">${k ? '☐' : '☑'} ${esc(tfDayL(d))}</button>`).join('')}<button type="button" class="chip" data-twhen="at" aria-pressed="false">${esc(t('dOther'))}</button></div>
-      <input class="fld ltr" id="tfAt" type="datetime-local" value="${def}" hidden><label class="row tfTimeL"><span class="hint">${esc(t('taskTimeL'))}</span><input class="fld ltr" id="tfTime" type="time" value="07:00" style="max-width:130px"></label></div>
     <button class="ib main" id="tfSend">${esc(t('taskSend'))}</button></details>`;
 }
 function taskBind(team){
