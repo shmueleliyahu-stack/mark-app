@@ -17,7 +17,12 @@ const cached = () => { try { return JSON.parse(localStorage.getItem(CACHE) || 'n
 const setCache = v => { try { v ? localStorage.setItem(CACHE, JSON.stringify(v)) : localStorage.removeItem(CACHE); } catch (e) {} };
 
 // window.APP_USER = {name, role, roleLabel}: printed on the marked photo and in the exported list
+// samuel 6.12: a manager can choose on the home screen to enter as manager, technician or surveyor (screens only; Firebase permissions stay those of the real role)
+const VIEW_K = 'markViewAs';
+window.APP_VIEW_AS = r => { try { r && r !== 'manager' ? localStorage.setItem(VIEW_K, r) : localStorage.removeItem(VIEW_K); } catch (e) {} if (window.APP_REAL_ROLE === 'manager' && window.APP_USER) setUser(window.APP_USER.name, 'manager'); };
 function setUser(name, role){
+  window.APP_REAL_ROLE = name ? (role || null) : null;
+  if (name && role === 'manager') { let v = null; try { v = localStorage.getItem(VIEW_K); } catch (e) {} if (v === 'technician' || v === 'surveyor') role = v; }
   window.APP_ROLE = role || null;
   window.APP_USER = name ? {name, role, roleLabel:t(role || 'technician')} : null;
   window.dispatchEvent(new CustomEvent('appuser', {detail:window.APP_USER}));
