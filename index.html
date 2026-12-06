@@ -630,7 +630,7 @@ label.ib{user-select:none;-webkit-user-select:none}
           <button class="ib" id="bClearAll" data-i="clearAll"></button>
           <p class="hint" data-i="helpHint"></p>
         </section>
-        <p class="hint" style="text-align:center">v96 · 2026-12-06</p>
+        <p class="hint" style="text-align:center">v97 · 2026-12-06</p>
       </div>
     </div>
   </main>
@@ -1803,7 +1803,7 @@ function scanOpen(mode){
   ocrReads = []; ocrN = 0; if (lbl) ocrEngine().catch(() => { $('scanRead').textContent = t('ocrFail'); });
   $('scanNoCam').hidden = true; $('scanRetry').hidden = true;
   const why = e => { const n = (e && e.name) || ''; const k = !window.isSecureContext || window.top !== window || !(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? 'camWhyBrowser' : n === 'NotAllowedError' || n === 'SecurityError' ? 'camWhyDenied' : n === 'NotReadableError' || n === 'AbortError' ? 'camWhyBusy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'camWhyNone' : 'camWhyOther';
-    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v96]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
+    $('scanNoCam').hidden = false; $('scanNoCam').textContent = t(k) + ' ' + t('camWhyPhoto') + ' [' + (n || 'no-api') + ' · v97]'; $('scanPhoto').hidden = false; $('scanRetry').hidden = false; };
   if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { why(null); return; }
   const ask = c => navigator.mediaDevices.getUserMedia({video:c, audio:false});
   ask({facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}).catch(e => e && e.name === 'OverconstrainedError' ? ask(true) : Promise.reject(e)).then(st => { setDenied(false); $('scanNoCam').hidden = true; $('scanRetry').hidden = true; $('scanPhoto').hidden = true; return st; }).then(st => {
@@ -2694,7 +2694,7 @@ const SB_LOW = 25, SB_ORD = {red:0, orange:1, unk:2, ok:3};
 const sbLvl = o => !('bat' in o) ? 'unk' : o.bat == null || o.bat <= 0 ? 'red' : o.bat < SB_LOW ? 'orange' : 'ok';
 // installed seismographs (and their project) come from the manager's live data, watched here so the badge is right without opening Management
 let sbInst = null, sbUnsub = null;
-function sbWatch(){ if (sbUnsub || !window.APP_MGR || !isMgr()) return; sbUnsub = true; sbUnsub = window.APP_MGR.watch(v => { sbInst = v.installs || []; if (!mgrUnsub) mgrData = v; sbBadge(); if (!$('seisBat').hidden) sbRender(); }); }
+function sbWatch(){ if (sbUnsub || !window.APP_MGR || !isMgr()) return; sbUnsub = true; sbUnsub = window.APP_MGR.watch(v => { sbInst = v.installs || []; if (!mgrUnsub) mgrData = v; setTimeout(() => { try { projDocSync(); } catch (e) {} }); sbBadge(); if (!$('seisBat').hidden) sbRender(); }); }
 window.addEventListener('appmgr', sbWatch);
 function sbDevs(){
   const M = new Map();
@@ -3068,6 +3068,14 @@ const p2m = v => String(v).padStart(2, '0'), dtm = ms => { const d = new Date(ms
 function shortSeen(){ try { return JSON.parse(localStorage.getItem('mgrShortSeen') || '[]'); } catch (e) { return []; } }
 function shortsOpen(team){ const S = new Set(shortSeen()), out = []; team.forEach(mb => ((mgrData.field[mb.id] || {}).shorts || []).forEach(z => { if (z && z.id && !S.has(z.id)) out.push({...z, name:mb.name || mb.email}); })); return out.sort((a, b) => (b.at || 0) - (a.at || 0)); }
 /* samuel 6.12: what surveyors added (projects, areas, stations). Managers are told here and can rename it or accept it */
+/* samuel 6.12: technicians and surveyors only get the shared project list (Firebase "projects"). Names the manager sees that came from
+   this phone, tasks, stations or installs were never saved there, so a manager's phone saves each missing one once */
+const pjSynced = new Set();
+function projDocSync(){
+  if (window.APP_REAL_ROLE !== 'manager' || !window.APP_PROJECTS || !PO() || !PO().ack) return;
+  const have = window.APP_PROJECTS, names = new Set(projNamesAll()), gone = pjGone();
+  names.forEach(n => { n = String(n || '').trim(); if (!n || n in have || pjSynced.has(n) || gone.includes(n)) return; pjSynced.add(n); PO().add(n); });
+}
 function svNews(){
   if (!window.APP_PJMETA && !window.APP_STN) return [];
   const out = [], M = window.APP_PJMETA || {};
@@ -3097,10 +3105,10 @@ function svBind(m){
       const L2 = localAreas(); if (L2[x.n]) { L2[x.n] = L2[x.n].map(a => a === x.a ? v : a); try { localStorage.setItem('markAreasLocal', JSON.stringify(L2)); } catch (e) {} } toast(t('wlSaved')); mgrRender(); mgrTile(); };
   });
 }
-window.addEventListener('appprojects', () => { setTimeout(() => { mgrTile(); if (!$('mgr').hidden && document.activeElement?.tagName !== 'INPUT') mgrRender(); }); });
+window.addEventListener('appprojects', () => { setTimeout(() => { if (mgrData) try { projDocSync(); } catch (e) {} mgrTile(); if (!$('mgr').hidden && document.activeElement?.tagName !== 'INPUT') mgrRender(); }); });
 window.addEventListener('appstations', () => setTimeout(mgrTile));
 function mgrRender(){
-  const m = $('mgrMain'); if (!mgrData) { m.innerHTML = ''; return; }
+  const m = $('mgrMain'); if (!mgrData) { m.innerHTML = ''; return; } try { projDocSync(); } catch (e) {}
   document.querySelectorAll('#mgr [data-mt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mt === mgrTab));
   const banner = (mgrData.live ? '' : `<p class="wlWarn">${esc(t(window.FB_CONFIG ? 'mgrSignIn' : 'mgrLocal'))}</p>`) + svBox();
   const H = holders(), P = projNamesAll();
