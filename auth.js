@@ -83,7 +83,9 @@ async function start(){
   const {doc, getDoc, collection, getDocs, serverTimestamp, onSnapshot, arrayUnion, arrayRemove, query, where} = fb.fs;
   // a write offline only resolves once the server has it, so screens would wait; after 2.5 s it counts as saved (it is, in the queue)
   let pend = 0, waitOld = false, syT = null, wasPend = false, pendAt = 0;
-  const track = p => { if (!pend) { pendAt = Date.now(); setTimeout(syncUi, 1600); } pend++; syncUi(); const done = () => { pend = Math.max(0, pend - 1); syncUi(); }; p.then(done, done); return Promise.race([p, new Promise(r => setTimeout(r, 2500))]); };
+  // a write the server refuses (no permission, rules not pasted, bad data) is reported to the app instead of failing quietly
+  const writeErr = e => { try { window.dispatchEvent(new CustomEvent('appwriteerr', {detail:{code:(e && e.code) || '', msg:(e && e.message) || ''}})); } catch (x) {} };
+  const track = p => { if (!pend) { pendAt = Date.now(); setTimeout(syncUi, 1600); } pend++; syncUi(); const done = () => { pend = Math.max(0, pend - 1); syncUi(); }; p.then(done, e => { done(); writeErr(e); }); return Promise.race([p, new Promise(r => setTimeout(r, 2500))]); };
   const setDoc = (...a) => track(fb.fs.setDoc(...a)), updateDoc = (...a) => track(fb.fs.updateDoc(...a)), deleteDoc = (...a) => track(fb.fs.deleteDoc(...a));
   const addDoc = (c, d) => { const r = doc(c); return track(fb.fs.setDoc(r, d)).then(() => r); };
   function syncUi(){
@@ -106,11 +108,11 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
-  const TEAM_ID = '_team_';
+  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v100';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
-      const o = {}, ar = {}, cp = {}, mt = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === TEAM_ID || d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; cp[x.name] = +x.dayCap || 0; mt[x.name] = {sv:x.sv === true, by:x.by || '', byName:x.byName || '', svA:Array.isArray(x.survAreas) ? x.survAreas : []}; } });
+      const o = {}, ar = {}, cp = {}, mt = {}; snap.docs.forEach(d => { const x = d.data(); if (d.id === GONE_ID) { window.APP_PJGONE = Array.isArray(x.names) ? x.names : []; return; } if (d.id === TEAM_ID || d.id === '__team__') { window.APP_TEAM = Array.isArray(x.team) ? x.team : []; try { localStorage.setItem('markTeam', JSON.stringify(window.APP_TEAM)); } catch (e) {} window.dispatchEvent(new CustomEvent('appteam')); return; } if (x.name) { o[x.name] = Array.isArray(x.stations) ? x.stations : []; ar[x.name] = Array.isArray(x.areas) ? x.areas : []; cp[x.name] = +x.dayCap || 0; mt[x.name] = {sv:x.sv === true, by:x.by || '', byName:x.byName || '', svA:Array.isArray(x.survAreas) ? x.survAreas : []}; } });
       window.APP_PROJECTS = o; window.APP_AREAS = ar; window.APP_CAPS = cp; window.APP_PJMETA = mt; try { localStorage.setItem('markProjShared', JSON.stringify(o)); localStorage.setItem('markAreas', JSON.stringify(ar)); } catch (e) {}
       window.dispatchEvent(new CustomEvent('appprojects'));
     }, () => {});
@@ -130,11 +132,15 @@ async function start(){
     window.APP_PROJ = ['manager'].includes(role) ? {
       // manager: accept what a surveyor added (it becomes the manager's), rename an area
       ack: n => updateDoc(doc(db, 'projects', pid(n)), {sv:false}).catch(() => {}),
+      // deleted or renamed-away project names, shared by every manager's phone so old tasks don't bring them back
+      gone: (n, on) => setDoc(doc(db, 'projects', GONE_ID), {names:on ? arrayUnion(n) : arrayRemove(n)}, {merge:true}).catch(() => {}),
+      get: n => getDoc(doc(db, 'projects', pid(n))).then(d => d.exists() ? d.data() : null).catch(() => null),
+      put: (n, d) => setDoc(doc(db, 'projects', pid(n)), {...d, name:n}, {merge:true}).catch(() => {}),
       ackArea: (n, a) => updateDoc(doc(db, 'projects', pid(n)), {survAreas:arrayRemove(a)}).catch(() => {}),
       renArea: (n, a, b) => { const A = ((window.APP_AREAS || {})[n] || []).map(x => x === a ? b : x); return updateDoc(doc(db, 'projects', pid(n)), {areas:A, survAreas:arrayRemove(a)}).catch(() => {}); },
       add: n => setDoc(doc(db, 'projects', pid(n)), {name:n, by:auth.currentUser?.uid || '', at:serverTimestamp()}, {merge:true}).catch(() => {}),
       addSt: (n, st) => setDoc(doc(db, 'projects', pid(n)), {name:n, stations:arrayUnion(st)}, {merge:true}).catch(() => {}),
-      del: n => getDocs(collection(db, 'projects')).then(q => Promise.all(q.docs.filter(x => x.id === pid(n) || (x.id !== TEAM_ID && x.data().name === n)).map(x => deleteDoc(doc(db, 'projects', x.id))))).catch(() => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {})),
+      del: n => getDocs(collection(db, 'projects')).then(q => Promise.all(q.docs.filter(x => x.id === pid(n) || (x.id !== TEAM_ID && x.id !== GONE_ID && x.data().name === n)).map(x => deleteDoc(doc(db, 'projects', x.id))))).catch(() => deleteDoc(doc(db, 'projects', pid(n))).catch(() => {})),
       delSt: (n, st) => updateDoc(doc(db, 'projects', pid(n)), {stations:arrayRemove(st)}).catch(() => {}),
       // work areas inside a project (e.g. North Portal, Bar Ilan)
       addArea: (n, a) => setDoc(doc(db, 'projects', pid(n)), {name:n, areas:arrayUnion(a)}, {merge:true}).catch(() => {}),
@@ -143,7 +149,7 @@ async function start(){
       setCap: (n, c) => setDoc(doc(db, 'projects', pid(n)), {name:n, dayCap:c}, {merge:true}).catch(() => {}),
       // rename: move the project document, then point stations and installed instruments at the new name
       rename: async (o, n) => {
-        const P = (await getDocs(collection(db, 'projects'))).docs.filter(x => x.id === pid(o) || (x.id !== TEAM_ID && x.data().name === o)), d = Object.assign({}, ...P.map(x => x.data()));
+        const P = (await getDocs(collection(db, 'projects'))).docs.filter(x => x.id === pid(o) || (x.id !== TEAM_ID && x.id !== GONE_ID && x.data().name === o)), d = Object.assign({}, ...P.map(x => x.data()));
         await setDoc(doc(db, 'projects', pid(n)), {...d, name:n}, {merge:true}); await Promise.all(P.filter(x => x.id !== pid(n)).map(x => deleteDoc(doc(db, 'projects', x.id))));
         for (const c of ['stations', 'installs']) { try { const q = await getDocs(collection(db, c)); await Promise.all(q.docs.filter(x => x.data().project === o).map(x => updateDoc(doc(db, c, x.id), {project:n}))); } catch (e) {} }
       }
@@ -277,7 +283,7 @@ async function start(){
       const emails = new Set(st.users.map(x => String(x.email || '').toLowerCase()));
       const team = st.users.filter(x => x.status === 'approved').map(x => ({id:x.id, name:x.name || x.email, email:x.email || '', role:x.role || 'technician', pending:false}))
         .concat(st.invites.filter(x => !emails.has(x.id)).map(x => ({id:'inv:' + x.id, name:x.name || x.id, email:x.id, role:x.role || 'technician', pending:true})));
-      return {live:true, team, field:st.field, inst:st.inst, installs:st.installs, poolR:st.poolR};
+      return {live:true, team, field:st.field, inst:st.inst, installs:st.installs, poolR:st.poolR, trash:st.trash || []};
     };
     const emit = () => subs.forEach(f => f(view()));
     // names of approved staff, published where every approved user can read them (projects/_team_; Firestore refuses ids like __team__, so the old one never saved), for the "going with" picker
@@ -287,6 +293,7 @@ async function start(){
     unsubM.push(onSnapshot(collection(db, 'invites'), s => { st.invites = s.docs.map(x => ({id:x.id, ...x.data()})); emit(); pubTeam(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'field'), s => { const o = {}; s.docs.forEach(x => { o[x.id] = x.data(); }); st.field = o; emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'installs'), s => { st.installs = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
+    unsubM.push(onSnapshot(collection(db, 'trash'), s => { st.trash = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'poolMgr'), s => { st.poolR = s.docs.map(x => ({...x.data(), id:x.id, color:'red'})); emit(); }, () => {}));
     unsubM.push(onSnapshot(collection(db, 'instruments'), s => { st.inst = s.docs.map(x => ({...x.data(), id:x.id})); emit(); }, () => {}));
     // seismographs: battery levels imported from the Honeycomb battery report, and the project each one belongs to (managers only)
@@ -312,6 +319,20 @@ async function start(){
     window.APP_MGR = {
       // samuel 6.12: a manager deletes an installed instrument (the rules allow managers only, besides the installer)
       delInstall: id => deleteDoc(doc(db, 'installs', id)),
+      getInstall: id => getDoc(doc(db, 'installs', id)).then(d => d.exists() ? d.data() : null),
+      putInstall: (id, d) => setDoc(doc(db, 'installs', id), d),
+      // change one worker's task list from what the server has now, not from this phone's copy, so two managers don't overwrite each other
+      editTasks: async (id, fn) => {
+        const r = doc(db, 'field', id), stamp = {by:me.uid, updatedAt:Date.now()};
+        if (fb.fs.runTransaction && navigator.onLine) { try { return await fb.fs.runTransaction(db, async tx => { const d = await tx.get(r), L = fn(((d.exists() ? d.data() : {}).tasks) || []); tx.set(r, {tasks:L, ...stamp}, {merge:true}); return L; }); } catch (e) { if (e && /permission/i.test(e.code || '')) { writeErr(e); throw e; } } }
+        let cur = (st.field[id] || {}).tasks || []; try { const d = await fb.fs.getDocFromServer(r); cur = (d.data() || {}).tasks || []; } catch (e) {}
+        const L = fn(cur); await setDoc(r, {tasks:L, ...stamp}, {merge:true}); return L;
+      },
+      // recycle bin: what a manager deleted is kept 30 days and can be put back
+      trashPut: d => addDoc(collection(db, 'trash'), {...d, at:Date.now(), by:me.uid, byName:me.name || ''}).catch(() => {}),
+      trashDel: id => deleteDoc(doc(db, 'trash', id)),
+      // are the pasted Firestore rules this version's? (an old paste refuses this read)
+      rulesOk: () => getDoc(doc(db, 'rulesCheck', RULES_V)).then(() => true, e => /permission/i.test((e && e.code) || '') ? false : null),
       watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
       addMember: m => setDoc(doc(db, 'invites', m.email.toLowerCase()), {name:m.name, role:m.role, by:me.uid, at:serverTimestamp()}),
       updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), p.name ? {name:p.name} : {role:p.role}).then(() => { if (id === me.uid && p.name) { me.name = p.name; setUser(me.name, me.role); } }),

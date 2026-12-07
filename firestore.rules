@@ -16,9 +16,9 @@ service cloud.firestore {
     // Nothing a manager made can be renamed or removed by a surveyor; managers are told what surveyors added (sv / survAreas) and accept or rename it.
     match /projects/{pid} {
       allow read: if owner() || approved();
-      allow create: if manager() || (editor() && pid != '_team_' && request.resource.data.sv == true && request.resource.data.by == request.auth.uid
+      allow create: if manager() || (editor() && pid != '_team_' && pid != '_gone_' && request.resource.data.sv == true && request.resource.data.by == request.auth.uid
         && request.resource.data.keys().hasOnly(['name', 'by', 'byName', 'sv', 'at', 'stations', 'areas', 'survAreas']));
-      allow update: if manager() || (editor() && pid != '_team_'
+      allow update: if manager() || (editor() && pid != '_team_' && pid != '_gone_'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['areas', 'survAreas', 'stations'])
         && request.resource.data.get('stations', []).hasAll(resource.data.get('stations', []))
         && request.resource.data.get('areas', []).hasAll(resource.data.get('areas', []).removeAll(resource.data.get('survAreas', [])))
@@ -95,6 +95,14 @@ service cloud.firestore {
       allow create: if manager() || (editor() && request.resource.data.sv == true && request.resource.data.by == request.auth.uid);
       allow update: if manager() || (editor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastAt', 'lastBy', 'log', 'lat', 'lon', 'acc', 'gpsAt']));
       allow delete: if manager();
+    }
+    // recycle bin: what a manager deleted (installed instrument, task, project), kept 30 days so it can be put back
+    match /trash/{id} {
+      allow read, write: if manager();
+    }
+    // the app checks that these rules are the current paste: only this version's id may be read
+    match /rulesCheck/{v} {
+      allow get: if v == 'v100' && (approved() || owner());
     }
     // the department's instrument list
     match /instruments/{id} {
