@@ -102,9 +102,22 @@ service cloud.firestore {
     }
     // the app checks that these rules are the current paste: only this version's id may be read
     match /rulesCheck/{v} {
-      allow get: if v == 'v101' && (approved() || owner());
+      allow get: if v == 'v107' && (approved() || owner());
     }
     // instruments returned for a lab check: a worker sends their own (pending), a manager approves (back to stock) or fails them
+    // installed-instrument index (kind_serial): everyone approved reads it to warn about an instrument installed twice
+    match /serials/{k} {
+      allow read: if approved();
+      allow create, update: if approved() && request.resource.data.by == request.auth.uid;
+      allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
+    }
+    // installing an instrument that is already installed elsewhere waits for a manager
+    match /dupReq/{id} {
+      allow read: if manager() || (approved() && resource.data.by == request.auth.uid);
+      allow create: if approved() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'pending';
+      allow update: if manager();
+      allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
+    }
     match /labcheck/{id} {
       allow read: if manager() || (approved() && resource.data.by == request.auth.uid);
       allow create: if approved() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'pending';

@@ -108,7 +108,7 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
-  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v101';
+  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v107';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
@@ -243,7 +243,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
-  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; window.APP_LAB = null; window.APP_LAB_L = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_SEISDEV = null; window.APP_SEISDEV_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; window.APP_LAB = null; window.APP_LAB_L = null; window.APP_SER = null; window.APP_DUPREQ = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_SEISDEV = null; window.APP_SEISDEV_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -272,6 +272,16 @@ async function start(){
     };
     // samuel 7.12: instruments returned to the department for a lab check; the worker sends, a manager approves back to stock
     window.APP_LAB = {add: d => addDoc(collection(db, 'labcheck'), {...d, by:u.uid, byName:me.name || '', at:Date.now(), status:'pending'}), upd: (id, d) => updateDoc(doc(db, 'labcheck', id), d), del: id => deleteDoc(doc(db, 'labcheck', id))};
+    // samuel 7.12: one index doc per installed instrument (kind + serial), so an installer sees if it is already installed elsewhere; a second install waits for a manager (dupReq)
+    window.APP_SER = {get: k => getDoc(doc(db, 'serials', k)).then(d => d.exists() ? d.data() : null).catch(() => null),
+      put: (k, d) => setDoc(doc(db, 'serials', k), {byName:me.name || '', at:Date.now(), ...d, by:u.uid}).catch(() => {}),
+      drop: (k, inst) => getDoc(doc(db, 'serials', k)).then(d => { if (d.exists() && d.data().inst === inst) return deleteDoc(doc(db, 'serials', k)); }).catch(() => {}),
+      req: d => addDoc(collection(db, 'dupReq'), {...d, by:u.uid, byName:me.name || '', at:Date.now(), status:'pending'}),
+      upd: (id, d) => updateDoc(doc(db, 'dupReq', id), d), del: id => deleteDoc(doc(db, 'dupReq', id)),
+      all: () => getDocs(collection(db, 'serials')).then(q => q.docs.map(d => ({...d.data(), k:d.id}))).catch(() => []), wipe: k => deleteDoc(doc(db, 'serials', k)).catch(() => {})};
+    const dupPub = s => { window.APP_DUPREQ = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appdupreq')); };
+    let unsubD = onSnapshot(collection(db, 'dupReq'), dupPub, () => { unsubD = onSnapshot(query(collection(db, 'dupReq'), where('by', '==', u.uid)), dupPub, () => {}); });
+    unsubM.push(() => unsubD && unsubD());
     const labPub = s => { window.APP_LAB_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('applab')); };
     let unsubL = onSnapshot(collection(db, 'labcheck'), labPub, () => { unsubL = onSnapshot(query(collection(db, 'labcheck'), where('by', '==', u.uid)), labPub, () => {}); });
     unsubM.push(() => unsubL && unsubL());
