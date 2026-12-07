@@ -3437,16 +3437,14 @@ async function pdfText(file){
     return out;
   } catch (e) { return []; }
 }
-/* the sheet is read line by line (label and value on the same line, or the value on the next line): works for the lab certificate and the supplier's calibration report */
+/* the sheet is read line by line (label and value on the same line, or the value on the next line), in the supplier's calibration report format (samuel 7.12: CTE-110 SN 2613094); next calibration = one year after its date */
 function pdfLines(items){ const I = items.filter(x => x.str && x.str.trim()).map(x => ({s:x.str, x:x.transform[4], y:x.transform[5]})).sort((a, b) => b.y - a.y), L = [];
   I.forEach(it => { const l = L.find(l => Math.abs(l.y - it.y) < 5); if (l) l.it.push(it); else L.push({y:it.y, it:[it]}); });
   return L.sort((a, b) => b.y - a.y).map(l => l.it.sort((a, b) => a.x - b.x).map(x => x.s).join(' ').replace(/\s+/g, ' ')); }
 function calParseL(L){
   const o = {}, D = /(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/, M = /\b(\d{1,2})[\/.](\d{4})\b/, ID = /^[\s:)]*([A-Z0-9][A-Z0-9._\/-]{2,})/i;
   const near = (re, rx, after) => { for (let i = 0; i < L.length; i++) { const m = L[i].match(re); if (!m) continue; const rest = after ? L[i].slice(m.index + m[0].length) : L[i]; let v = rest.match(rx); if (!v && L[i + 1]) v = L[i + 1].match(rx); if (v) return v; } return null; };
-  let m = near(/Calibration date|DATA \(Date\)|^Date\b/i, D); if (m) o.date = m[3] + '-' + p2m(m[2]) + '-' + p2m(m[1]);
-  m = near(/Next Calibration/i, D); if (m) o.next = m[3] + '-' + p2m(m[2]); else if ((m = near(/Next Calibration/i, M))) o.next = m[2] + '-' + p2m(m[1]);
-  m = near(/Calibration certificate(?!\s*no\b)/i, ID, true); if (m && /\d/.test(m[1])) o.cert = m[1];
+  let m = near(/DATA \(Date\)|^Date\b/i, D); if (m) o.date = m[3] + '-' + p2m(m[2]) + '-' + p2m(m[1]);
   m = near(/Serial Number\)?\s*:?/i, ID, true); if (m && /\d/.test(m[1])) o.serial = m[1];
   if (o.date && !o.next) { const d = new Date(o.date); o.next = (d.getFullYear() + 1) + '-' + p2m(d.getMonth() + 1); }
   return o;
