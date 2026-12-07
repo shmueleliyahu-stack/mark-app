@@ -345,6 +345,7 @@ async function start(){
       setField: (id, p) => setDoc(doc(db, 'field', id), {...p, by:me.uid, updatedAt:Date.now()}, {merge:true}),
       addInst: x => addDoc(collection(db, 'instruments'), {...x, at:serverTimestamp()}),
       delInst: id => deleteDoc(doc(db, 'instruments', id)),
+      updInst: (id, p) => updateDoc(doc(db, 'instruments', id), p),
       // plan files: kept in Firestore in parts of 600 KB (free plan, no Storage bucket needed)
       putFile: async f => {
         const buf = new Uint8Array(await f.arrayBuffer()), PART = 512 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
