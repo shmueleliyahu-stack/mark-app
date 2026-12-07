@@ -108,7 +108,7 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
-  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v100';
+  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v101';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
@@ -243,7 +243,7 @@ async function start(){
 
   /* what I took and where I go (field/{uid}); the manager may change it, and the app takes the change */
   let unsubF = null, unsubM = [], unsubC = null, unsubS = null, unsubPool = null;
-  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_SEISDEV = null; window.APP_SEISDEV_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
+  function stopSync(){ if (unsubPool) { unsubPool(); unsubPool = null; } window.APP_POOL = null; window.APP_POOL_O = null; window.APP_LAB = null; window.APP_LAB_L = null; if (unsubC) { unsubC(); unsubC = null; } window.APP_CREW = null; if (unsubF) { unsubF(); unsubF = null; } unsubM.forEach(f => f()); unsubM = []; window.APP_FIELD = null; window.APP_MGR = null; window.APP_INST = null; window.APP_OFFICE = null; window.APP_OFFICE_L = null; window.APP_IDEAS = null; window.APP_IDEAS_L = null; window.APP_SEISDEV = null; window.APP_SEISDEV_L = null; window.APP_IDEAS_ALL = false; if (unsubS) { unsubS(); unsubS = null; } window.APP_STN = null; window.APP_STATIONS = null; }
   function fieldSync(u){
     if (unsubF) return; const fref = doc(db, 'field', u.uid);
     window.APP_FIELD = {push: data => setDoc(fref, {...data, name:me.name, role:me.role || 'technician', by:u.uid, updatedAt:Date.now()}, {merge:true}).catch(() => {})};
@@ -270,6 +270,11 @@ async function start(){
       take: x => updateDoc(doc(db, 'pool', x.id), {takenBy:u.uid, takenName:me.name, takenAt:Date.now()}),
       drop: x => updateDoc(doc(db, 'pool', x.id), {takenBy:'', takenName:'', takenAt:0})
     };
+    // samuel 7.12: instruments returned to the department for a lab check; the worker sends, a manager approves back to stock
+    window.APP_LAB = {add: d => addDoc(collection(db, 'labcheck'), {...d, by:u.uid, byName:me.name || '', at:Date.now(), status:'pending'}), upd: (id, d) => updateDoc(doc(db, 'labcheck', id), d), del: id => deleteDoc(doc(db, 'labcheck', id))};
+    const labPub = s => { window.APP_LAB_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('applab')); };
+    let unsubL = onSnapshot(collection(db, 'labcheck'), labPub, () => { unsubL = onSnapshot(query(collection(db, 'labcheck'), where('by', '==', u.uid)), labPub, () => {}); });
+    unsubM.push(() => unsubL && unsubL());
     unsubPool = onSnapshot(collection(db, 'pool'), s => { window.APP_POOL_O = s.docs.map(x => ({...x.data(), id:x.id, color:'orange'})); window.dispatchEvent(new CustomEvent('apppool')); }, () => {});
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
     unsubC = onSnapshot(collection(db, 'crews'), s => { window.APP_CREWS = s.docs.filter(x => x.id !== u.uid).map(x => ({id:x.id, ...x.data()})); window.dispatchEvent(new CustomEvent('appcrews')); }, () => {});

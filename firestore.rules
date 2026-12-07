@@ -102,7 +102,13 @@ service cloud.firestore {
     }
     // the app checks that these rules are the current paste: only this version's id may be read
     match /rulesCheck/{v} {
-      allow get: if v == 'v100' && (approved() || owner());
+      allow get: if v == 'v101' && (approved() || owner());
+    }
+    // instruments returned for a lab check: a worker sends their own (pending), a manager approves (back to stock) or fails them
+    match /labcheck/{id} {
+      allow read: if manager() || (approved() && resource.data.by == request.auth.uid);
+      allow create: if approved() && request.resource.data.by == request.auth.uid && request.resource.data.status == 'pending';
+      allow update, delete: if manager();
     }
     // the department's instrument list
     match /instruments/{id} {
