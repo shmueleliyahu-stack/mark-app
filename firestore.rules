@@ -52,11 +52,9 @@ service cloud.firestore {
     match /files/{fid} {
       allow read: if approved() || owner();
       allow write: if manager();
-      allow create: if approved() && request.resource.data.by == request.auth.uid;
       match /parts/{pid} {
         allow read: if approved() || owner();
         allow write: if manager();
-        allow create: if approved() && request.resource.data.by == request.auth.uid;
       }
     }
     // installed instruments: the installer writes their own, the manager reads and edits all
@@ -104,13 +102,15 @@ service cloud.firestore {
     }
     // the app checks that these rules are the current paste: only this version's id may be read
     match /rulesCheck/{v} {
-      allow get: if v == 'v109' && (approved() || owner());
+      allow get: if v == 'v110' && (approved() || owner());
     }
     // instruments returned for a lab check: a worker sends their own (pending), a manager approves (back to stock) or fails them
     // installed-instrument index (kind_serial): everyone approved reads it to warn about an instrument installed twice
     match /serials/{k} {
       allow read: if approved();
-      allow create, update: if approved() && request.resource.data.by == request.auth.uid;
+      allow create: if manager() || (approved() && request.resource.data.by == request.auth.uid);
+      // only the one who installed it (or a manager) may change the record; others go through a manager (dupReq)
+      allow update: if manager() || (approved() && resource.data.by == request.auth.uid && request.resource.data.by == request.auth.uid);
       allow delete: if manager() || (approved() && resource.data.by == request.auth.uid);
     }
     // installing an instrument that is already installed elsewhere waits for a manager

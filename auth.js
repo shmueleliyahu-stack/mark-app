@@ -108,7 +108,7 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
-  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v109';
+  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v110';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
@@ -206,17 +206,24 @@ async function start(){
     }
     const ref = doc(db, 'users', u.uid);
     let d;
+    // samuel 9.12 (review): on a slow line the role must come from the server. Writes here skip the 2.5 s "counts as saved" shortcut,
+    // and a copy on the phone that the server has not confirmed yet is never trusted
+    const srv = (pr, ms) => Promise.race([pr, new Promise((_, no) => setTimeout(() => no(new Error('slow')), ms || 20000))]);
+    const put = data => srv(fb.fs.setDoc(ref, data));
     try {
-      const snap = await getDoc(ref);
+      let snap = await getDoc(ref);
+      if (snap.exists() && snap.metadata && snap.metadata.hasPendingWrites) snap = await srv(fb.fs.getDocFromServer(ref));
       if (snap.exists()) d = snap.data();
       else {
-        // the owner's account is approved as manager by the security rules; everyone else starts as pending
-        try { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'approved', role:'manager', at:serverTimestamp()}); d = {status:'approved', role:'manager'}; }
-        catch (e) {
-          // a team member the manager added by email is approved with the role the manager chose
-          let inv = null; try { const s2 = await getDoc(doc(db, 'invites', String(u.email || '').toLowerCase())); if (s2.exists()) inv = s2.data(); } catch (e2) {}
-          if (inv && inv.role) { await setDoc(ref, {email:u.email || '', name:inv.name || u.displayName || '', status:'approved', role:inv.role, at:serverTimestamp()}); d = {status:'approved', role:inv.role, name:inv.name || ''}; }
-          else { await setDoc(ref, {email:u.email || '', name:u.displayName || '', status:'pending', at:serverTimestamp()}); d = {status:'pending'}; }
+        const base = {email:u.email || '', name:u.displayName || '', at:serverTimestamp()};
+        // a team member the manager added by email is approved with the role the manager chose
+        let inv = null; try { const s2 = await srv(getDoc(doc(db, 'invites', String(u.email || '').toLowerCase())), 10000); if (s2.exists()) inv = s2.data(); } catch (e2) {}
+        if (inv && inv.role) { await put({...base, name:inv.name || base.name, status:'approved', role:inv.role}); d = {status:'approved', role:inv.role, name:inv.name || ''}; }
+        else {
+          // the owner's account is approved as manager by the security rules; everyone else starts as pending
+          let own = false; try { await put({...base, status:'approved', role:'manager'}); own = true; } catch (e3) { if (e3 && e3.message === 'slow') throw e3; }
+          if (own) d = {status:'approved', role:'manager'};
+          else { await put({...base, status:'pending'}); d = {status:'pending'}; }
         }
       }
     } catch (e) {
@@ -231,7 +238,9 @@ async function start(){
     if (d.status === 'approved') {
       projOps(d.role || 'technician'); watchProjects(); setUser(me.name, d.role || 'technician'); gate.hidden = true;
       // offline the list comes from the phone's copy and proves nothing, so the last known answer is used
-      try { const q = await getDocs(collection(db, 'users')); isAdmin = q.metadata && q.metadata.fromCache ? !!(cached() || {}).admin : true; } catch (e) { isAdmin = !!(cached() || {}).admin && !navigator.onLine; }
+      // only a manager can list the users; a worker skips the check instead of waiting for the server to refuse it
+      if (d.role !== 'manager') isAdmin = false;
+      else { try { const q = await getDocs(collection(db, 'users')); isAdmin = q.metadata && q.metadata.fromCache ? !!(cached() || {}).admin : true; } catch (e) { isAdmin = !!(cached() || {}).admin && !navigator.onLine; } }
       setCache({...(cached() || {}), admin:isAdmin});
       addMenu(); fieldSync(u); mgrOps(isAdmin); checkOld();
     } else {
@@ -252,13 +261,6 @@ async function start(){
       const m = await getDoc(doc(db, 'files', id)); if (!m.exists()) return null; const x = m.data(), parts = [];
       for (let i = 0; i < x.parts; i++) { const p = await getDoc(doc(db, 'files', id, 'parts', String(i))); const s = atob(p.data().d), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); parts.push(a); }
       return new Blob(parts, {type:x.type});
-    },
-    // samuel 9.12: any approved worker may upload their own file (a sick note); stored in parts like plan files
-    put: async f => {
-      const buf = new Uint8Array(await f.arrayBuffer()), PART = 512 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
-      for (let i = 0; i < n; i++) await setDoc(doc(db, 'files', id, 'parts', String(i)), {d:b64(buf.subarray(i * PART, (i + 1) * PART)), by:u.uid});
-      await setDoc(doc(db, 'files', id), {name:f.name, type:f.type || '', size:f.size, parts:n, by:u.uid, at:Date.now()}); return {id, name:f.name, size:f.size, type:f.type || ''};
     }};
     // installed instruments (load cells, seismographs...): one doc each, the manager sees them by project and area
     const sentK = 'markInstSent', sent = (() => { try { return JSON.parse(localStorage.getItem(sentK) || '{}'); } catch (e) { return {}; } })();
@@ -285,12 +287,14 @@ async function start(){
       drop: (k, inst) => getDoc(doc(db, 'serials', k)).then(d => { if (d.exists() && d.data().inst === inst) return deleteDoc(doc(db, 'serials', k)); }).catch(() => {}),
       req: d => addDoc(collection(db, 'dupReq'), {...d, by:u.uid, byName:me.name || '', at:Date.now(), status:'pending'}),
       upd: (id, d) => updateDoc(doc(db, 'dupReq', id), d), del: id => deleteDoc(doc(db, 'dupReq', id)),
+      // a manager writes an index row on behalf of the installer (approving a second install, or indexing old installs)
+      give: (k, d) => setDoc(doc(db, 'serials', k), d).catch(() => {}),
       all: () => getDocs(collection(db, 'serials')).then(q => q.docs.map(d => ({...d.data(), k:d.id}))).catch(() => []), wipe: k => deleteDoc(doc(db, 'serials', k)).catch(() => {})};
     const dupPub = s => { window.APP_DUPREQ = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('appdupreq')); };
-    let unsubD = onSnapshot(collection(db, 'dupReq'), dupPub, () => { unsubD = onSnapshot(query(collection(db, 'dupReq'), where('by', '==', u.uid)), dupPub, () => {}); });
+    let unsubD = onSnapshot(me.role === 'manager' ? collection(db, 'dupReq') : query(collection(db, 'dupReq'), where('by', '==', u.uid)), dupPub, () => { unsubD = onSnapshot(query(collection(db, 'dupReq'), where('by', '==', u.uid)), dupPub, () => {}); });
     unsubM.push(() => unsubD && unsubD());
     const labPub = s => { window.APP_LAB_L = s.docs.map(x => ({...x.data(), id:x.id})); window.dispatchEvent(new CustomEvent('applab')); };
-    let unsubL = onSnapshot(collection(db, 'labcheck'), labPub, () => { unsubL = onSnapshot(query(collection(db, 'labcheck'), where('by', '==', u.uid)), labPub, () => {}); });
+    let unsubL = onSnapshot(me.role === 'manager' ? collection(db, 'labcheck') : query(collection(db, 'labcheck'), where('by', '==', u.uid)), labPub, () => { unsubL = onSnapshot(query(collection(db, 'labcheck'), where('by', '==', u.uid)), labPub, () => {}); });
     unsubM.push(() => unsubL && unsubL());
     unsubPool = onSnapshot(collection(db, 'pool'), s => { window.APP_POOL_O = s.docs.map(x => ({...x.data(), id:x.id, color:'orange'})); window.dispatchEvent(new CustomEvent('apppool')); }, () => {});
     window.APP_CREW = {publish: d => setDoc(doc(db, 'crews', u.uid), {...d, name:me.name, at:Date.now()}).catch(() => {})};
@@ -358,7 +362,12 @@ async function start(){
       watch(cb){ subs.add(cb); cb(view()); return () => subs.delete(cb); },
       addMember: m => setDoc(doc(db, 'invites', m.email.toLowerCase()), {name:m.name, role:m.role, by:me.uid, at:serverTimestamp()}),
       updMember: (id, p) => inv(id) ? updateDoc(doc(db, 'invites', inv(id)), p) : updateDoc(doc(db, 'users', id), p.name ? {name:p.name} : {role:p.role}).then(() => { if (id === me.uid && p.name) { me.name = p.name; setUser(me.name, me.role); } }),
-      delMember: id => inv(id) ? deleteDoc(doc(db, 'invites', inv(id))) : updateDoc(doc(db, 'users', id), {status:'blocked'}),
+      delMember: async id => { if (inv(id)) return deleteDoc(doc(db, 'invites', inv(id)));
+        const x = st.users.find(y => y.id === id), em = String((x && x.email) || '').toLowerCase();
+        await updateDoc(doc(db, 'users', id), {status:'blocked'}); if (em) await deleteDoc(doc(db, 'invites', em)).catch(() => {}); },
+      // samuel 9.12: sick notes uploaded by v109 are deleted from the app (parts first, then the file)
+      delFile: async id => { const m = await getDoc(doc(db, 'files', id)); const n = m.exists() ? m.data().parts || 0 : 0;
+        for (let i = 0; i < n; i++) await deleteDoc(doc(db, 'files', id, 'parts', String(i))); if (m.exists()) await deleteDoc(doc(db, 'files', id)); },
       setField: (id, p) => setDoc(doc(db, 'field', id), {...p, by:me.uid, updatedAt:Date.now()}, {merge:true}),
       addInst: x => addDoc(collection(db, 'instruments'), {...x, at:serverTimestamp()}),
       delInst: id => deleteDoc(doc(db, 'instruments', id)),
