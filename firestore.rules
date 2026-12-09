@@ -52,9 +52,11 @@ service cloud.firestore {
     match /files/{fid} {
       allow read: if approved() || owner();
       allow write: if manager();
+      allow create: if approved() && request.resource.data.by == request.auth.uid;
       match /parts/{pid} {
         allow read: if approved() || owner();
         allow write: if manager();
+        allow create: if approved() && request.resource.data.by == request.auth.uid;
       }
     }
     // installed instruments: the installer writes their own, the manager reads and edits all
@@ -102,7 +104,7 @@ service cloud.firestore {
     }
     // the app checks that these rules are the current paste: only this version's id may be read
     match /rulesCheck/{v} {
-      allow get: if v == 'v107' && (approved() || owner());
+      allow get: if v == 'v109' && (approved() || owner());
     }
     // instruments returned for a lab check: a worker sends their own (pending), a manager approves (back to stock) or fails them
     // installed-instrument index (kind_serial): everyone approved reads it to warn about an instrument installed twice

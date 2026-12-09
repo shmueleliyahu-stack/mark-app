@@ -108,7 +108,7 @@ async function start(){
   /* shared project list: everyone approved reads it, manager/surveyor change it (also enforced in firestore.rules) */
   let unsubP = null;
   const pid = n => encodeURIComponent(n).slice(0, 700);
-  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v107';
+  const TEAM_ID = '_team_', GONE_ID = '_gone_', RULES_V = 'v109';
   function watchProjects(){
     if (unsubP) return;
     unsubP = onSnapshot(collection(db, 'projects'), snap => {
@@ -252,6 +252,13 @@ async function start(){
       const m = await getDoc(doc(db, 'files', id)); if (!m.exists()) return null; const x = m.data(), parts = [];
       for (let i = 0; i < x.parts; i++) { const p = await getDoc(doc(db, 'files', id, 'parts', String(i))); const s = atob(p.data().d), a = new Uint8Array(s.length); for (let k = 0; k < s.length; k++) a[k] = s.charCodeAt(k); parts.push(a); }
       return new Blob(parts, {type:x.type});
+    },
+    // samuel 9.12: any approved worker may upload their own file (a sick note); stored in parts like plan files
+    put: async f => {
+      const buf = new Uint8Array(await f.arrayBuffer()), PART = 512 * 1024, n = Math.ceil(buf.length / PART) || 1, id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode.apply(null, a.subarray(i, i + 32768)); return btoa(s); };
+      for (let i = 0; i < n; i++) await setDoc(doc(db, 'files', id, 'parts', String(i)), {d:b64(buf.subarray(i * PART, (i + 1) * PART)), by:u.uid});
+      await setDoc(doc(db, 'files', id), {name:f.name, type:f.type || '', size:f.size, parts:n, by:u.uid, at:Date.now()}); return {id, name:f.name, size:f.size, type:f.type || ''};
     }};
     // installed instruments (load cells, seismographs...): one doc each, the manager sees them by project and area
     const sentK = 'markInstSent', sent = (() => { try { return JSON.parse(localStorage.getItem(sentK) || '{}'); } catch (e) { return {}; } })();
