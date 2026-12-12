@@ -2540,7 +2540,7 @@ let wkOff0 = 0; // samuel 6.12: the sheet opened from Surveyors shows only the s
 /* samuel 9.12: names of people sick or on leave on a day (they are not shown as working with others that day) */
 function awayNames(day){ const S = new Set(); if (mgrData) mgrData.team.forEach(m => { const a = (mgrData.field[m.id] || {}).away; if (a && awOn(a, day)) S.add(m.name); }); return S; }
 /* a sick or on-leave worker cannot be given a task on those days (their tasks there go back to the pool by themselves) */
-/* samuel 11.12: Saturday is never a workday; Friday is assigned only after the manager confirms */
+/* samuel 11.12: Saturday is never a workday (the weekly sheet shows no Saturday unless a task was given there); Friday is assigned only after the manager confirms */
 async function dayOk(ats){ const D = [...new Set(ats.map(a => sod(a)))], sat = D.filter(d => new Date(d).getDay() === 6), fri = D.filter(d => new Date(d).getDay() === 5);
   if (sat.length) { ask(t('satNo', {d:sat.map(d => dName(d)).join(', ')}), t('awBlockOk')); $('askNo').hidden = true; setTimeout(() => $('askYes').focus(), 20); return false; }
   if (fri.length) return ask(t('friQ', {d:fri.map(d => dName(d)).join(', ')}), t('friYes'), t('friSub'));
@@ -2557,8 +2557,8 @@ function wkData(off){
     (f.tasks || []).forEach(x => { const at = x.at || x.created || 0, k = days.findIndex(d => at >= d && at < d + DAY); if (k < 0) return;
       cells[k].push({tk:mb.id + '|' + x.id, p:x.project || t('noName'), sub:[hm(at), (x.crew || []).filter(n => n !== mb.name).length ? t('wkWith', {n:x.crew.filter(n => n !== mb.name).join(', ')}) : '', x.note || ''].filter(Boolean).join(' · ')}); });
     poolAll().filter(x => x.color === 'orange' && x.takenBy === mb.id && !(x.assigned || []).length).forEach(x => { const k = days.indexOf(x.day); if (k >= 0) cells[k].push({pn:x.id, p:x.project || t('noName'), sub:[x.time, t('pnTookS'), x.note].filter(Boolean).join(' · '), cls:'or'}); });
-    const aw = f.away; if (aw && aw.from) days.forEach((d, k) => { if (awOn(aw, d)) cells[k].push({p:(aw.kind === 'vac' ? '🏖 ' : '🤒 ') + t(aw.kind === 'vac' ? 'stVac' : 'stSick'), cls:'aw'}); });
-    const kT = days.indexOf(t0); if (kT >= 0 && f.project && !(aw && awOn(aw, t0)) && !cells[kT].some(c => c.p === f.project)) { const cr = (f.crew || []).filter(n => !awayNames(t0).has(n)); cells[kT].push({p:f.project, sub:t('wkSelf') + (cr.length ? ' · ' + t('wkWith', {n:cr.join(', ')}) : '')}); }
+    const aw = f.away; if (aw && aw.from) days.forEach((d, k) => { if (awOn(aw, d) && new Date(d).getDay() !== 6) cells[k].push({p:(aw.kind === 'vac' ? '🏖 ' : '🤒 ') + t(aw.kind === 'vac' ? 'stVac' : 'stSick'), cls:'aw'}); });
+    const kT = days.indexOf(t0); if (kT >= 0 && f.project && new Date(t0).getDay() !== 6 && !(aw && awOn(aw, t0)) && !cells[kT].some(c => c.p === f.project)) { const cr = (f.crew || []).filter(n => !awayNames(t0).has(n)); cells[kT].push({p:f.project, sub:t('wkSelf') + (cr.length ? ' · ' + t('wkWith', {n:cr.join(', ')}) : '')}); }
     if (mb.role === 'surveyor' || mb.role === 'manager') {
       const add = (k, s) => { let c = cells[k].find(c => c.p === (s.project || t('noName')) && c.st); if (!c) { c = {p:s.project || t('noName'), st:[]}; cells[k].push(c); } if (!c.st.includes(s.name)) c.st.push(s.name); };
       st.forEach(s => (s.log || []).forEach(l => { if (l.by !== mb.name || l.at >= t0) return; const k = days.findIndex(d => l.at >= d && l.at < d + DAY); if (k >= 0) add(k, s); }));
